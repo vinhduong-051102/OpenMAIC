@@ -55,6 +55,8 @@ import { useClaudeCodePlanStatus } from '@/lib/claude-code-plan/client';
 import { CLAUDE_CODE_PLAN_PROVIDER_ID } from '@/lib/claude-code-plan/shared';
 import { useGeminiCliPlanStatus } from '@/lib/gemini-cli-plan/client';
 import { GEMINI_CLI_PLAN_PROVIDER_ID } from '@/lib/gemini-cli-plan/shared';
+import { useAntigravityPlanStatus } from '@/lib/antigravity-plan/client';
+import { ANTIGRAVITY_PLAN_PROVIDER_ID } from '@/lib/antigravity-plan/shared';
 import {
   TOKEN_PLAN_PRESETS,
   MODALITY_ORDER,
@@ -92,6 +94,7 @@ import { isBalanceOnly, PlanQuotaCard, QuotaSummary, usePlanQuotas } from './pla
 import { ChatGPTPlanAccount } from './chatgpt-plan-account';
 import { ClaudeCodePlanAccount } from './claude-code-plan-account';
 import { GeminiCliPlanAccount } from './gemini-cli-plan-account';
+import { AntigravityPlanAccount } from './antigravity-plan-account';
 import { REGISTRY_INFO } from './service-display';
 import { formatContextWindow } from './utils';
 
@@ -325,7 +328,7 @@ function PlanModels({
   );
 }
 
-/** A personal account (ChatGPT, Claude Code, Gemini CLI) the server signs in to instead of a key. */
+/** A personal account (ChatGPT, Claude Code, Gemini CLI, Antigravity) the server signs in to instead of a key. */
 function AccountPlanDetail({
   view,
   apply,
@@ -346,7 +349,9 @@ function AccountPlanDetail({
       ? ClaudeCodePlanAccount
       : entry.registryId === GEMINI_CLI_PLAN_PROVIDER_ID
         ? GeminiCliPlanAccount
-        : ChatGPTPlanAccount;
+        : entry.registryId === ANTIGRAVITY_PLAN_PROVIDER_ID
+          ? AntigravityPlanAccount
+          : ChatGPTPlanAccount;
   const { t } = useI18n();
   const provider = connected ? entry.provider : undefined;
   const models = provider?.capabilities.chat?.models ?? [];
@@ -436,6 +441,9 @@ export function TokenPlanSettings({
   const { status: geminiStatus } = useGeminiCliPlanStatus(
     !!accountEntryOf(GEMINI_CLI_PLAN_PROVIDER_ID),
   );
+  const { status: antigravityStatus } = useAntigravityPlanStatus(
+    !!accountEntryOf(ANTIGRAVITY_PLAN_PROVIDER_ID),
+  );
   const accountStatusOf = (id: string) =>
     id === CHATGPT_PLAN_PROVIDER_ID
       ? chatgptStatus
@@ -443,7 +451,9 @@ export function TokenPlanSettings({
         ? claudeStatus
         : id === GEMINI_CLI_PLAN_PROVIDER_ID
           ? geminiStatus
-          : null;
+          : id === ANTIGRAVITY_PLAN_PROVIDER_ID
+            ? antigravityStatus
+            : null;
   /** Whether a personal account is connected; undefined while unknown or not offered. */
   const accountConnected = (id: string) => {
     const status = accountStatusOf(id);

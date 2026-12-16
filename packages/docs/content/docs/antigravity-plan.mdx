@@ -1,0 +1,40 @@
+---
+title: Gemini (Antigravity sign-in)
+description: Use the Antigravity CLI signed in with Google on the server's machine for model requests on a personal installation.
+---
+
+Use the models of your Google account's plan on a personal OpenMAIC installation, through the Antigravity CLI (`agy`) that is already signed in with Google on the server's machine. OpenMAIC talks to the CLI's Agent Client Protocol server (`agy acp`). No API key is needed.
+
+<Callout type="warn">
+Google offers no official way for third-party apps to use a Google plan through Antigravity, and may change or refuse this at any time. Requests count toward your account's Antigravity limits, which can be used up for days. Turn this on only for your own use, and only if you accept that risk.
+</Callout>
+
+## Requirements
+
+- A personal installation with single-user sign-in (`OWNER_SINGLE_USER=true`). If the host registers identity methods, `singleUser` must be the only one. Anyone you give access to this installation, including anyone who knows its `ACCESS_CODE`, can use your Google account's plan.
+- `OPENMAIC_ANTIGRAVITY_PLAN_ENABLED=true` in the server environment.
+- The `agy` CLI installed on the machine that runs the OpenMAIC server, for the same OS user, and signed in with Google (run `agy` and sign in). If it is not on the server's `PATH`, set `OPENMAIC_ANTIGRAVITY_CLI_PATH` to the executable.
+
+When the flag is set on an installation that is not a personal one, the provider stays off and startup logs a warning that explains why.
+
+## Connect
+
+1. Restart the server after setting the variables.
+2. Open **Settings → Token Plan → International** and select **Gemini (Antigravity sign-in)**.
+3. The card shows whether the CLI is signed in. If not, sign in on the server's machine and choose **Check again**.
+4. Choose **Use Antigravity models**. The models are the ones the CLI offers your account when it opens a session (Gemini models, and other models such as Claude when Antigravity offers them). Nothing is listed in OpenMAIC's code: **Refresh models** reads the list again. Select one in **Course Model Config**.
+
+## How requests run
+
+- Each request starts `agy acp`, opens a session in a private empty folder with no MCP servers, chooses the model, sends the conversation as one prompt, and closes the session.
+- OpenMAIC's system prompt is added to the agent's own. The agent's own tools are declared off, and OpenMAIC refuses every permission request and offers no file system or terminal, so the agent cannot act on the machine.
+- The CLI uses its own stored sign-in. OpenMAIC never reads, logs or stores it: whether the CLI is signed in is learned from whether a session opens. Variables such as `GEMINI_API_KEY`, `GOOGLE_API_KEY` and `GOOGLE_APPLICATION_CREDENTIALS`, and the app's own secrets, are removed from the CLI's environment. Automatic CLI updates are off for these runs.
+- The CLI keeps its own record of these sessions in its data folder, as it does for any session.
+- Text only: attachments and images are not sent, with a warning.
+- Tools are described in the prompt and the model answers with `<tool_call>` blocks, which OpenMAIC turns into tool calls. This is less reliable than native tool calling.
+- Temperature, top-p, maximum output length and stop sequences are not supported and are left out, with a warning.
+
+## Usage and limits
+
+- Requests count toward your Google account's limits. **Manage plan** opens [Google One](https://one.google.com/).
+- When the limit is reached, Google asks to verify the account, the account is refused, or the CLI is signed out, the request stops with a message that says what to do.

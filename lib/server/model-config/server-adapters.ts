@@ -16,6 +16,8 @@ import { claudeCodePlanAvailabilityError } from '@/lib/server/claude-code-plan/a
 import { CLAUDE_CODE_PLAN_API } from '@/lib/claude-code-plan/shared';
 import { geminiCliPlanAvailabilityError } from '@/lib/server/gemini-cli-plan/availability';
 import { GEMINI_CLI_PLAN_API } from '@/lib/gemini-cli-plan/shared';
+import { antigravityPlanAvailabilityError } from '@/lib/server/antigravity-plan/availability';
+import { ANTIGRAVITY_PLAN_API } from '@/lib/antigravity-plan/shared';
 
 export interface ServerLanguageModelAdapter {
   /** Why this installation cannot use the provider (caller-facing), or undefined. */
@@ -35,6 +37,7 @@ export interface ServerLanguageModelAdapter {
 const chatGPTPlanModels = () => import('@/lib/server/chatgpt-plan/model');
 const claudeCodePlanModels = () => import('@/lib/server/claude-code-plan/model');
 const geminiCliPlanModels = () => import('@/lib/server/gemini-cli-plan/model');
+const antigravityPlanModels = () => import('@/lib/server/antigravity-plan/model');
 
 const ADAPTERS: Record<string, ServerLanguageModelAdapter> = {
   'chatgpt-plan': {
@@ -54,6 +57,12 @@ const ADAPTERS: Record<string, ServerLanguageModelAdapter> = {
     problem: geminiCliPlanAvailabilityError,
     model: async (modelId) => (await geminiCliPlanModels()).geminiCliPlanAccountModel(modelId),
     listModels: async () => (await geminiCliPlanModels()).listGeminiCliPlanModels(),
+  },
+  'antigravity-plan': {
+    modelsUrl: ANTIGRAVITY_PLAN_API.models,
+    problem: antigravityPlanAvailabilityError,
+    model: async (modelId) => (await antigravityPlanModels()).antigravityPlanAccountModel(modelId),
+    listModels: async () => (await antigravityPlanModels()).listAntigravityPlanModels(),
   },
 };
 

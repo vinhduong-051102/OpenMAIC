@@ -54,6 +54,7 @@ import { findModelById, getCatalogAliasModelId } from './model-aliases';
 import { CHATGPT_USAGE_SETTINGS_URL } from '@/lib/chatgpt-plan/shared';
 import { CLAUDE_USAGE_SETTINGS_URL } from '@/lib/claude-code-plan/shared';
 import { GEMINI_USAGE_SETTINGS_URL } from '@/lib/gemini-cli-plan/shared';
+import { ANTIGRAVITY_USAGE_SETTINGS_URL } from '@/lib/antigravity-plan/shared';
 import {
   getDefaultThinkingConfig,
   getThinkingMode,
@@ -263,6 +264,21 @@ export const PROVIDERS: Record<ProviderId, ProviderConfig> = {
     defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     requiresApiKey: false,
     serverAdapter: { usageUrl: GEMINI_USAGE_SETTINGS_URL },
+    icon: '/logos/gemini.svg',
+    models: [],
+  },
+
+  // Antigravity plan usage (preview): the server runs the Antigravity CLI
+  // (`agy acp`) signed in with Google on its machine, so requests use that
+  // account's plan with no API key. Its models are read from the CLI
+  // (lib/server/antigravity-plan), never listed here.
+  'antigravity-plan': {
+    id: 'antigravity-plan',
+    name: 'Gemini (Antigravity sign-in)',
+    type: 'google',
+    defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    requiresApiKey: false,
+    serverAdapter: { usageUrl: ANTIGRAVITY_USAGE_SETTINGS_URL },
     icon: '/logos/gemini.svg',
     models: [],
   },

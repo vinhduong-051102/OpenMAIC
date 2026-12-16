@@ -62,6 +62,9 @@ export async function registerNode(): Promise<void> {
   const { warnAboutGeminiCliPlanConfiguration } =
     await import('@/lib/server/gemini-cli-plan/availability');
   warnAboutGeminiCliPlanConfiguration();
+  const { warnAboutAntigravityPlanConfiguration } =
+    await import('@/lib/server/antigravity-plan/availability');
+  warnAboutAntigravityPlanConfiguration();
 
   const { validateServerConfig } = await import('@/lib/server/config-validation');
   validateServerConfig();

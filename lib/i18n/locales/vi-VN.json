@@ -1390,7 +1390,8 @@
       "builtin": "Trình đọc tích hợp",
       "chatgpt-plan": "Gói ChatGPT",
       "claude-code-plan": "Claude (đăng nhập Claude Code)",
-      "gemini-cli-plan": "Gemini (đăng nhập Gemini CLI)"
+      "gemini-cli-plan": "Gemini (đăng nhập Gemini CLI)",
+      "antigravity-plan": "Gemini (đăng nhập Antigravity)"
     },
     "chatgptPlan": {
       "usageLimit": "OpenMAIC đã dùng hết hạn mức được cấp trong gói ChatGPT của bạn. Hãy xem mức sử dụng trong phần cài đặt ChatGPT. https://chatgpt.com/settings/usage",
@@ -1468,6 +1469,26 @@
       "refreshModels": "Làm mới danh sách model",
       "noticeBody": "Yêu cầu tới các model này chạy qua Gemini CLI và tính vào hạn mức Gemini của tài khoản Google. Ai vào được bản cài đặt này đều dùng được.",
       "limitations": "Chỉ gửi văn bản: tệp đính kèm và hình ảnh không được gửi. Công cụ được mô tả qua hướng dẫn trong prompt.",
+      "manageUsage": "Quản lý gói"
+    },
+    "antigravityPlan": {
+      "hint": "Dùng các model theo gói của tài khoản Google (Gemini và các model khác mà Antigravity cung cấp) qua Antigravity CLI (agy) đã đăng nhập Google trên máy chủ này. Không cần API key. Danh sách model được lấy từ CLI.",
+      "connected": "Antigravity CLI đã đăng nhập trên máy này.",
+      "signedOut": "Antigravity CLI chưa đăng nhập trên máy chủ. Chạy `agy` trên máy đó, đăng nhập Google rồi thử lại.",
+      "cliMissing": "Không tìm thấy Antigravity CLI (agy) trên máy chủ, hoặc CLI không phản hồi. Hãy cài đặt, hoặc đặt OPENMAIC_ANTIGRAVITY_CLI_PATH trỏ tới nó, rồi thử lại.",
+      "usageLimit": "Tài khoản Google đã hết hạn mức cho model này. Hãy thử lại sau hoặc chọn model khác.",
+      "modelUnavailable": "Antigravity CLI không cung cấp model đã chọn cho tài khoản này. Hãy làm mới danh sách và chọn model khác.",
+      "accountIneligible": "Google từ chối yêu cầu Antigravity của tài khoản này (gói, giấy phép hoặc khu vực). Hãy kiểm tra gói của tài khoản.",
+      "verificationRequired": "Google yêu cầu xác minh tài khoản. Chạy `agy` trên máy chủ, hoàn tất xác minh trong trình duyệt rồi thử lại.",
+      "noModels": "Antigravity CLI không trả về model nào. Hãy thử lại sau ít phút.",
+      "requestFailed": "Yêu cầu Antigravity thất bại. Hãy thử lại.",
+      "unavailableDisabled": "Đăng nhập Antigravity đang tắt trên bản cài này.",
+      "unavailableNotPersonal": "Nhà cung cấp này chỉ dùng được trên bản cài cá nhân.",
+      "checkAgain": "Kiểm tra lại",
+      "useModels": "Dùng model Antigravity",
+      "refreshModels": "Làm mới model",
+      "noticeBody": "Yêu cầu tới các model này chạy qua Antigravity CLI và tính vào hạn mức của tài khoản Google. Ai truy cập được bản cài này đều dùng được.",
+      "limitations": "Chỉ văn bản: không gửi tệp đính kèm và ảnh. Công cụ được mô tả bằng hướng dẫn trong prompt.",
       "manageUsage": "Quản lý gói"
     },
     "modelCount": "model",
