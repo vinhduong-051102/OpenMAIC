@@ -26,7 +26,9 @@ export type BuiltInProviderId =
   | 'tokendance'
   | 'lemonade'
   | 'ollama'
-  | 'chatgpt-plan';
+  | 'chatgpt-plan'
+  | 'claude-code-plan'
+  | 'antigravity-plan';
 
 /**
  * Provider ID (built-in or custom)

@@ -52,6 +52,8 @@ import type {
 import { applyModelMetadata, getCatalogThinkingCapability } from './model-metadata';
 import { findModelById, getCatalogAliasModelId } from './model-aliases';
 import { CHATGPT_USAGE_SETTINGS_URL } from '@/lib/chatgpt-plan/shared';
+import { CLAUDE_USAGE_SETTINGS_URL } from '@/lib/claude-code-plan/shared';
+import { ANTIGRAVITY_USAGE_SETTINGS_URL } from '@/lib/antigravity-plan/shared';
 import {
   getDefaultThinkingConfig,
   getThinkingMode,
@@ -234,6 +236,35 @@ export const PROVIDERS: Record<ProviderId, ProviderConfig> = {
     serverAdapter: { usageUrl: CHATGPT_USAGE_SETTINGS_URL },
     replaysReasoning: true,
     icon: '/logos/openai.svg',
+    models: [],
+  },
+
+  // Claude Code plan usage (preview): the server runs the Claude Code CLI that
+  // is signed in on its machine, so requests use the owner's Claude plan with
+  // no API key. Its models come from lib/server/claude-code-plan.
+  'claude-code-plan': {
+    id: 'claude-code-plan',
+    name: 'Claude (Claude Code sign-in)',
+    type: 'anthropic',
+    defaultBaseUrl: 'https://api.anthropic.com/v1',
+    requiresApiKey: false,
+    serverAdapter: { usageUrl: CLAUDE_USAGE_SETTINGS_URL },
+    icon: '/logos/claude.svg',
+    models: [],
+  },
+
+  // Antigravity plan usage (preview): the server runs the Antigravity CLI
+  // (`agy acp`) signed in with Google on its machine, so requests use that
+  // account's plan with no API key. Its models are read from the CLI
+  // (lib/server/antigravity-plan), never listed here.
+  'antigravity-plan': {
+    id: 'antigravity-plan',
+    name: 'Gemini (Antigravity sign-in)',
+    type: 'google',
+    defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    requiresApiKey: false,
+    serverAdapter: { usageUrl: ANTIGRAVITY_USAGE_SETTINGS_URL },
+    icon: '/logos/gemini.svg',
     models: [],
   },
 

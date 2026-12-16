@@ -12,6 +12,10 @@ import type { ResolvedModel } from '@/lib/server/resolve-model';
 import type { ThinkingConfig } from '@/lib/types/provider';
 import { accountModelInfo, type AccountModel } from '@/lib/model-settings/account-models';
 import { CHATGPT_PLAN_API } from '@/lib/chatgpt-plan/shared';
+import { claudeCodePlanAvailabilityError } from '@/lib/server/claude-code-plan/availability';
+import { CLAUDE_CODE_PLAN_API } from '@/lib/claude-code-plan/shared';
+import { antigravityPlanAvailabilityError } from '@/lib/server/antigravity-plan/availability';
+import { ANTIGRAVITY_PLAN_API } from '@/lib/antigravity-plan/shared';
 
 export interface ServerLanguageModelAdapter {
   /** Why this installation cannot use the provider (caller-facing), or undefined. */
@@ -29,6 +33,8 @@ export interface ServerLanguageModelAdapter {
 
 // An adapter's model code loads when a model is built, not with model resolution.
 const chatGPTPlanModels = () => import('@/lib/server/chatgpt-plan/model');
+const claudeCodePlanModels = () => import('@/lib/server/claude-code-plan/model');
+const antigravityPlanModels = () => import('@/lib/server/antigravity-plan/model');
 
 const ADAPTERS: Record<string, ServerLanguageModelAdapter> = {
   'chatgpt-plan': {
@@ -36,6 +42,18 @@ const ADAPTERS: Record<string, ServerLanguageModelAdapter> = {
     problem: chatGPTPlanAvailabilityError,
     model: async (modelId) => (await chatGPTPlanModels()).chatGPTPlanAccountModel(modelId),
     listModels: async () => (await chatGPTPlanModels()).listChatGPTPlanModels(),
+  },
+  'claude-code-plan': {
+    modelsUrl: CLAUDE_CODE_PLAN_API.models,
+    problem: claudeCodePlanAvailabilityError,
+    model: async (modelId) => (await claudeCodePlanModels()).claudeCodePlanAccountModel(modelId),
+    listModels: async () => (await claudeCodePlanModels()).listClaudeCodePlanModels(),
+  },
+  'antigravity-plan': {
+    modelsUrl: ANTIGRAVITY_PLAN_API.models,
+    problem: antigravityPlanAvailabilityError,
+    model: async (modelId) => (await antigravityPlanModels()).antigravityPlanAccountModel(modelId),
+    listModels: async () => (await antigravityPlanModels()).listAntigravityPlanModels(),
   },
 };
 

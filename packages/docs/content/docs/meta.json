@@ -5,6 +5,8 @@
     "configuration",
     "supported-models",
     "chatgpt-plan",
+    "claude-code-plan",
+    "antigravity-plan",
     "deployment",
     "hosting",
     "voxcpm",

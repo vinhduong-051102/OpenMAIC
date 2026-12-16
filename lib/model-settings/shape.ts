@@ -21,7 +21,7 @@ import type { SlotCapability } from '@/lib/config/model-slots';
 
 import type { ModelSettingsView, PresetView, SlotView } from './client';
 import { sameAssignment } from './edit';
-import { isServerAccount, personalAccountPlan } from './server-accounts';
+import { isServerAccount, personalAccountPlans } from './server-accounts';
 
 export type SettingsShape = 'yourself' | 'choose' | 'admin';
 
@@ -71,15 +71,20 @@ export function canAddService(view: ModelSettingsView, capability: SlotCapabilit
   );
 }
 
-/** The personal account that this workspace can connect or manage in Token Plan. */
-export function accountPlanEntry(view: ModelSettingsView) {
-  return personalAccountPlan(view, capabilityEditable(view, 'chat'));
+/** The personal accounts that this workspace can connect or manage in Token Plan. */
+export function accountPlanEntries(view: ModelSettingsView) {
+  return personalAccountPlans(view, capabilityEditable(view, 'chat'));
+}
+
+/** Whether this workspace has some personal account to connect or manage in Token Plan. */
+export function hasAccountPlan(view: ModelSettingsView): boolean {
+  return accountPlanEntries(view).length > 0;
 }
 
 /** Where this workspace can set up a chat service. */
 export function chatSetupSection(view: ModelSettingsView): ProviderSettingsSection | undefined {
   if (canAddService(view, 'chat')) return 'model-services';
-  if (accountPlanEntry(view)) return 'token-plan';
+  if (hasAccountPlan(view)) return 'token-plan';
 }
 
 /**
@@ -152,7 +157,7 @@ export interface SettingsSections {
 
 export function settingsSections(view: ModelSettingsView): SettingsSections {
   const shape = settingsShape(view);
-  const manageAccount = !!accountPlanEntry(view);
+  const manageAccount = hasAccountPlan(view);
   if (shape === 'admin') return { shape, tokenPlan: manageAccount, modelServices: [] };
   const yourself = shape === 'yourself';
   return {

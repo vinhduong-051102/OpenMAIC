@@ -51,6 +51,10 @@ import { useI18n } from '@/lib/hooks/use-i18n';
 import { cn } from '@/lib/utils';
 import { useChatGPTPlanStatus } from '@/lib/chatgpt-plan/client';
 import { CHATGPT_PLAN_PROVIDER_ID } from '@/lib/chatgpt-plan/shared';
+import { useClaudeCodePlanStatus } from '@/lib/claude-code-plan/client';
+import { CLAUDE_CODE_PLAN_PROVIDER_ID } from '@/lib/claude-code-plan/shared';
+import { useAntigravityPlanStatus } from '@/lib/antigravity-plan/client';
+import { ANTIGRAVITY_PLAN_PROVIDER_ID } from '@/lib/antigravity-plan/shared';
 import {
   TOKEN_PLAN_PRESETS,
   MODALITY_ORDER,
@@ -68,7 +72,7 @@ import type {
 } from '@/lib/model-settings/client';
 import { modelName, providerLabel, splitRef } from '@/lib/model-settings/edit';
 import { planProvider, type ServiceEntry } from '@/lib/model-settings/services';
-import { accountPlanEntry, settingsShape, tokenPlanListed } from '@/lib/model-settings/shape';
+import { accountPlanEntries, settingsShape, tokenPlanListed } from '@/lib/model-settings/shape';
 import {
   connectConflicts,
   connectTokenPlan,
@@ -86,6 +90,8 @@ import { MS, slotName } from './models/slot-meta';
 import { CARD_CAPABILITIES, PlanCapabilities, planModels } from './plan-capabilities';
 import { isBalanceOnly, PlanQuotaCard, QuotaSummary, usePlanQuotas } from './plan-quota';
 import { ChatGPTPlanAccount } from './chatgpt-plan-account';
+import { ClaudeCodePlanAccount } from './claude-code-plan-account';
+import { AntigravityPlanAccount } from './antigravity-plan-account';
 import { REGISTRY_INFO } from './service-display';
 import { formatContextWindow } from './utils';
 
@@ -319,7 +325,8 @@ function PlanModels({
   );
 }
 
-function ChatGPTPlanDetail({
+/** A personal account (ChatGPT, Claude Code, Antigravity) the server signs in to instead of a key. */
+function AccountPlanDetail({
   view,
   apply,
   entry,
@@ -334,16 +341,19 @@ function ChatGPTPlanDetail({
   connected: boolean | undefined;
   serviceName: (id: string, withRank?: boolean) => string;
 }) {
+  const Account =
+    entry.registryId === CLAUDE_CODE_PLAN_PROVIDER_ID
+      ? ClaudeCodePlanAccount
+      : entry.registryId === ANTIGRAVITY_PLAN_PROVIDER_ID
+        ? AntigravityPlanAccount
+        : ChatGPTPlanAccount;
   const { t } = useI18n();
   const provider = connected ? entry.provider : undefined;
   const models = provider?.capabilities.chat?.models ?? [];
   // Signing in discovers the account catalogue. Choosing a slot is a separate action.
   const saveModels = async (fields: ProviderFields) =>
     reportApply(
-      await apply(
-        { kind: 'provider', id: entry.id, preset: CHATGPT_PLAN_PROVIDER_ID, ...fields },
-        view,
-      ),
+      await apply({ kind: 'provider', id: entry.id, preset: entry.registryId, ...fields }, view),
       t,
     );
 
@@ -356,7 +366,7 @@ function ChatGPTPlanDetail({
         preview
       />
       <PlanConnectionCard name={connected === false ? plan.name : undefined}>
-        <ChatGPTPlanAccount save={entry.state === 'deployment' ? undefined : saveModels} />
+        <Account save={entry.state === 'deployment' ? undefined : saveModels} />
       </PlanConnectionCard>
       <PlanCapabilities
         view={view}
@@ -415,14 +425,35 @@ export function TokenPlanSettings({
   const { t, locale } = useI18n();
   const tp = 'settings.tokenPlan';
 
-  const accountEntry = accountPlanEntry(view);
-  const { status } = useChatGPTPlanStatus(!!accountEntry);
-  const accountConnected = status?.available ? status.state === 'connected' : undefined;
-  const accountPlan = {
-    id: CHATGPT_PLAN_PROVIDER_ID,
-    name: REGISTRY_INFO.chat.name(CHATGPT_PLAN_PROVIDER_ID, t),
-    icon: REGISTRY_INFO.chat.icon(CHATGPT_PLAN_PROVIDER_ID),
+  const accountEntries = accountPlanEntries(view);
+  const accountEntryOf = (id: string) => accountEntries.find((entry) => entry.registryId === id);
+  const { status: chatgptStatus } = useChatGPTPlanStatus(
+    !!accountEntryOf(CHATGPT_PLAN_PROVIDER_ID),
+  );
+  const { status: claudeStatus } = useClaudeCodePlanStatus(
+    !!accountEntryOf(CLAUDE_CODE_PLAN_PROVIDER_ID),
+  );
+  const { status: antigravityStatus } = useAntigravityPlanStatus(
+    !!accountEntryOf(ANTIGRAVITY_PLAN_PROVIDER_ID),
+  );
+  const accountStatusOf = (id: string) =>
+    id === CHATGPT_PLAN_PROVIDER_ID
+      ? chatgptStatus
+      : id === CLAUDE_CODE_PLAN_PROVIDER_ID
+        ? claudeStatus
+        : id === ANTIGRAVITY_PLAN_PROVIDER_ID
+          ? antigravityStatus
+          : null;
+  /** Whether a personal account is connected; undefined while unknown or not offered. */
+  const accountConnected = (id: string) => {
+    const status = accountStatusOf(id);
+    return status?.available ? status.state === 'connected' : undefined;
   };
+  const accountPlans = accountEntries.map((entry) => ({
+    id: entry.registryId,
+    name: REGISTRY_INFO.chat.name(entry.registryId, t),
+    icon: REGISTRY_INFO.chat.icon(entry.registryId),
+  }));
 
   /** The plan's preset as the server offers it to the workspace (absent: the workspace cannot add it). */
   const presetOf = (preset: TokenPlanPreset) =>
@@ -444,13 +475,16 @@ export function TokenPlanSettings({
     const listed = keyPlans.filter((plan) => tokenPlanInRegion(plan, side));
     const connected: ListedPlan[] = listed.filter((plan) => !!providerOf(plan));
     const available: ListedPlan[] = listed.filter((plan) => !providerOf(plan));
-    if (side === 'international' && accountEntry && status?.available !== false) {
-      (accountConnected ? connected : available).push(accountPlan);
+    if (side === 'international') {
+      for (const plan of accountPlans) {
+        if (accountStatusOf(plan.id)?.available === false) continue;
+        (accountConnected(plan.id) ? connected : available).push(plan);
+      }
     }
     return { connected, available };
   };
   const internationalOnly =
-    !!accountEntry && !keyPlans.some((plan) => tokenPlanInRegion(plan, 'domestic'));
+    accountEntries.length > 0 && !keyPlans.some((plan) => tokenPlanInRegion(plan, 'domestic'));
   const [region, setRegion] = useState<TokenPlanRegion>(
     locale === 'zh-CN' && !internationalOnly ? 'domestic' : 'international',
   );
@@ -606,7 +640,7 @@ export function TokenPlanSettings({
 
   const planRow = (preset: ListedPlan, index: number) => {
     const provider = hasKeyPreset(preset) ? providerOf(preset) : undefined;
-    const isConnected = hasKeyPreset(preset) ? !!provider : accountConnected;
+    const isConnected = hasKeyPreset(preset) ? !!provider : accountConnected(preset.id);
     const active = selected?.id === preset.id;
     const missing = missingCards(provider);
     const join = (labels: string[]) => labels.join(t(`${tp}.listSeparator`));
@@ -1035,13 +1069,14 @@ export function TokenPlanSettings({
           <div className="@container min-w-0 space-y-4" role="tabpanel">
             {hasKeyPreset(selected)
               ? detail(selected)
-              : accountEntry && (
-                  <ChatGPTPlanDetail
+              : accountEntryOf(selected.id) && (
+                  <AccountPlanDetail
+                    key={selected.id}
                     view={view}
                     apply={apply}
-                    entry={accountEntry}
+                    entry={accountEntryOf(selected.id)!}
                     plan={selected}
-                    connected={accountConnected}
+                    connected={accountConnected(selected.id)}
                     serviceName={serviceName}
                   />
                 )}
