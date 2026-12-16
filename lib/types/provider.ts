@@ -28,7 +28,6 @@ export type BuiltInProviderId =
   | 'ollama'
   | 'chatgpt-plan'
   | 'claude-code-plan'
-  | 'gemini-cli-plan'
   | 'antigravity-plan';
 
 /**

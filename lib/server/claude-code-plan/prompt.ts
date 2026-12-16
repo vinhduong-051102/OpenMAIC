@@ -159,7 +159,7 @@ function formatInstructions(options: CallOptions): string | undefined {
 
 /**
  * The CLI run for a call: its system prompt, its one user turn, and what was
- * left out. `label` names the provider in warnings (the Gemini CLI provider
+ * left out. `label` names the provider in warnings (the Antigravity provider
  * shares this format).
  */
 export function buildClaudeCodeRequest(

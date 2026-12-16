@@ -11,8 +11,6 @@ import { useChatGPTPlanStatus } from '@/lib/chatgpt-plan/client';
 import { CHATGPT_PLAN_PROVIDER_ID } from '@/lib/chatgpt-plan/shared';
 import { useClaudeCodePlanStatus } from '@/lib/claude-code-plan/client';
 import { CLAUDE_CODE_PLAN_PROVIDER_ID } from '@/lib/claude-code-plan/shared';
-import { useGeminiCliPlanStatus } from '@/lib/gemini-cli-plan/client';
-import { GEMINI_CLI_PLAN_PROVIDER_ID } from '@/lib/gemini-cli-plan/shared';
 import { useAntigravityPlanStatus } from '@/lib/antigravity-plan/client';
 import { ANTIGRAVITY_PLAN_PROVIDER_ID } from '@/lib/antigravity-plan/shared';
 import type { ProviderId } from '@/lib/types/provider';
@@ -25,7 +23,6 @@ import { planProvider, type ServiceEntry } from './services';
 export const PERSONAL_ACCOUNT_REGISTRY_IDS: readonly string[] = [
   CHATGPT_PLAN_PROVIDER_ID,
   CLAUDE_CODE_PLAN_PROVIDER_ID,
-  GEMINI_CLI_PLAN_PROVIDER_ID,
   ANTIGRAVITY_PLAN_PROVIDER_ID,
 ];
 
@@ -81,9 +78,7 @@ export function useServerAccountConnection(
   const claude = useClaudeCodePlanStatus(registryIds.includes(CLAUDE_CODE_PLAN_PROVIDER_ID));
   const chatgptConnected =
     chatgpt.status?.available === true && chatgpt.status.state === 'connected';
-  const gemini = useGeminiCliPlanStatus(registryIds.includes(GEMINI_CLI_PLAN_PROVIDER_ID));
   const claudeConnected = claude.status?.available === true && claude.status.state === 'connected';
-  const geminiConnected = gemini.status?.available === true && gemini.status.state === 'connected';
   const antigravity = useAntigravityPlanStatus(registryIds.includes(ANTIGRAVITY_PLAN_PROVIDER_ID));
   const antigravityConnected =
     antigravity.status?.available === true && antigravity.status.state === 'connected';
@@ -91,8 +86,7 @@ export function useServerAccountConnection(
     (registryId) =>
       (registryId === CHATGPT_PLAN_PROVIDER_ID && chatgptConnected) ||
       (registryId === CLAUDE_CODE_PLAN_PROVIDER_ID && claudeConnected) ||
-      (registryId === GEMINI_CLI_PLAN_PROVIDER_ID && geminiConnected) ||
       (registryId === ANTIGRAVITY_PLAN_PROVIDER_ID && antigravityConnected),
-    [chatgptConnected, claudeConnected, geminiConnected, antigravityConnected],
+    [chatgptConnected, claudeConnected, antigravityConnected],
   );
 }

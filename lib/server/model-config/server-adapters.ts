@@ -14,8 +14,6 @@ import { accountModelInfo, type AccountModel } from '@/lib/model-settings/accoun
 import { CHATGPT_PLAN_API } from '@/lib/chatgpt-plan/shared';
 import { claudeCodePlanAvailabilityError } from '@/lib/server/claude-code-plan/availability';
 import { CLAUDE_CODE_PLAN_API } from '@/lib/claude-code-plan/shared';
-import { geminiCliPlanAvailabilityError } from '@/lib/server/gemini-cli-plan/availability';
-import { GEMINI_CLI_PLAN_API } from '@/lib/gemini-cli-plan/shared';
 import { antigravityPlanAvailabilityError } from '@/lib/server/antigravity-plan/availability';
 import { ANTIGRAVITY_PLAN_API } from '@/lib/antigravity-plan/shared';
 
@@ -36,7 +34,6 @@ export interface ServerLanguageModelAdapter {
 // An adapter's model code loads when a model is built, not with model resolution.
 const chatGPTPlanModels = () => import('@/lib/server/chatgpt-plan/model');
 const claudeCodePlanModels = () => import('@/lib/server/claude-code-plan/model');
-const geminiCliPlanModels = () => import('@/lib/server/gemini-cli-plan/model');
 const antigravityPlanModels = () => import('@/lib/server/antigravity-plan/model');
 
 const ADAPTERS: Record<string, ServerLanguageModelAdapter> = {
@@ -51,12 +48,6 @@ const ADAPTERS: Record<string, ServerLanguageModelAdapter> = {
     problem: claudeCodePlanAvailabilityError,
     model: async (modelId) => (await claudeCodePlanModels()).claudeCodePlanAccountModel(modelId),
     listModels: async () => (await claudeCodePlanModels()).listClaudeCodePlanModels(),
-  },
-  'gemini-cli-plan': {
-    modelsUrl: GEMINI_CLI_PLAN_API.models,
-    problem: geminiCliPlanAvailabilityError,
-    model: async (modelId) => (await geminiCliPlanModels()).geminiCliPlanAccountModel(modelId),
-    listModels: async () => (await geminiCliPlanModels()).listGeminiCliPlanModels(),
   },
   'antigravity-plan': {
     modelsUrl: ANTIGRAVITY_PLAN_API.models,
