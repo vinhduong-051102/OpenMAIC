@@ -11,7 +11,7 @@ import { TOKEN_PLAN_PRESETS } from '@/lib/config/token-plan-presets';
 import { tokenPlanPresetId } from '@/lib/config/preset-ids';
 import type { ModelSettingsView } from '@/lib/model-settings/client';
 import { providerLabel, providersFor } from '@/lib/model-settings/edit';
-import { accountPlanEntry } from '@/lib/model-settings/shape';
+import { accountPlanEntries } from '@/lib/model-settings/shape';
 import type { ModelPickerGroup } from './model-picker';
 import { logoInverts, providerLogo } from './service-display';
 
@@ -72,8 +72,12 @@ const registryOf = (provider: ProviderView) =>
 /** Keep saved assignments, but offer a server account's models only while it is connected. */
 export function useChatPickerProviders(view: ModelSettingsView | null) {
   const providers = useMemo(() => (view ? providersFor(view, 'chat') : []), [view]);
-  const account = view && accountPlanEntry(view)?.provider;
-  const isConnected = useServerAccountConnection(account ? registryOf(account) : undefined);
+  const accounts = view
+    ? accountPlanEntries(view).flatMap((entry) =>
+        entry.provider ? [registryOf(entry.provider)] : [],
+      )
+    : [];
+  const isConnected = useServerAccountConnection(accounts);
   return useMemo(
     () =>
       providers.filter(

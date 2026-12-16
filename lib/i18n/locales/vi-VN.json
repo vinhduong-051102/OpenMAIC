@@ -1388,7 +1388,8 @@
       "claude": "Claude",
       "searxng": "SearXNG",
       "builtin": "Trình đọc tích hợp",
-      "chatgpt-plan": "Gói ChatGPT"
+      "chatgpt-plan": "Gói ChatGPT",
+      "claude-code-plan": "Claude (đăng nhập Claude Code)"
     },
     "chatgptPlan": {
       "usageLimit": "OpenMAIC đã dùng hết hạn mức được cấp trong gói ChatGPT của bạn. Hãy xem mức sử dụng trong phần cài đặt ChatGPT. https://chatgpt.com/settings/usage",
@@ -1432,6 +1433,23 @@
       "errorFailed": "ChatGPT không thể hoàn tất yêu cầu. Hãy thử lại.",
       "unavailable": "Không thể đăng nhập bằng ChatGPT trên bản cài đặt này.",
       "errorDisconnectFirst": "Hãy ngắt kết nối tài khoản ChatGPT hiện tại trước."
+    },
+    "claudeCodePlan": {
+      "hint": "Dùng model Claude theo gói Claude của bạn, qua Claude Code CLI đã đăng nhập trên máy chủ này. Không cần API key.",
+      "connected": "Claude Code đã đăng nhập trên máy này.",
+      "signedOut": "Claude Code chưa đăng nhập trên máy chủ. Chạy `claude` trên máy đó, đăng nhập bằng /login rồi thử lại.",
+      "cliMissing": "Không tìm thấy Claude Code CLI trên máy chủ. Hãy cài đặt, hoặc đặt OPENMAIC_CLAUDE_CODE_PATH trỏ tới nó, rồi thử lại.",
+      "usageLimit": "Gói Claude của bạn đã hết hạn mức. Xem mức dùng tại https://claude.ai/settings/usage hoặc chọn model khác.",
+      "modelUnavailable": "Model Claude đã chọn không dùng được. Hãy chọn model khác trong cài đặt.",
+      "requestFailed": "Yêu cầu tới Claude Code bị lỗi. Hãy thử lại.",
+      "unavailableDisabled": "Đăng nhập Claude Code đang tắt trên bản cài đặt này.",
+      "unavailableNotPersonal": "Nhà cung cấp này chỉ dùng được trên bản cài đặt cá nhân.",
+      "checkAgain": "Kiểm tra lại",
+      "useModels": "Dùng model Claude",
+      "refreshModels": "Làm mới danh sách model",
+      "noticeBody": "Yêu cầu tới các model này chạy qua Claude Code và tính vào hạn mức gói Claude của bạn. Ai vào được bản cài đặt này đều dùng được.",
+      "limitations": "Chỉ gửi văn bản: tệp đính kèm và hình ảnh không được gửi. Công cụ được mô tả qua hướng dẫn trong prompt.",
+      "manageUsage": "Quản lý mức dùng"
     },
     "modelCount": "model",
     "modelSingular": "mô hình",

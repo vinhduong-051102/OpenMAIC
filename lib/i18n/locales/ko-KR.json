@@ -1388,7 +1388,8 @@
       "claude": "Claude",
       "searxng": "SearXNG",
       "builtin": "내장 리더",
-      "chatgpt-plan": "ChatGPT 요금제"
+      "chatgpt-plan": "ChatGPT 요금제",
+      "claude-code-plan": "Claude (Claude Code sign-in)"
     },
     "chatgptPlan": {
       "usageLimit": "OpenMAIC에 할당된 ChatGPT 요금제 사용 한도에 도달했습니다. ChatGPT 설정에서 사용량을 확인하세요. https://chatgpt.com/settings/usage",
@@ -1432,6 +1433,23 @@
       "errorFailed": "ChatGPT가 요청을 완료하지 못했습니다. 다시 시도하세요.",
       "unavailable": "이 설치에서는 ChatGPT 로그인을 사용할 수 없습니다.",
       "errorDisconnectFirst": "먼저 현재 ChatGPT 계정의 연결을 해제하세요."
+    },
+    "claudeCodePlan": {
+      "hint": "Use Claude models from your Claude plan through the Claude Code CLI signed in on this server's machine. No API key is needed.",
+      "connected": "Claude Code is signed in on this machine.",
+      "signedOut": "Claude Code is not signed in on the server's machine. Run `claude` there, sign in with /login, then try again.",
+      "cliMissing": "The Claude Code CLI was not found on the server's machine. Install it, or set OPENMAIC_CLAUDE_CODE_PATH to its location, then try again.",
+      "usageLimit": "Your Claude plan has reached its usage limit. Check your usage at https://claude.ai/settings/usage or choose another model.",
+      "modelUnavailable": "The selected Claude model is unavailable. Choose another model in settings.",
+      "requestFailed": "The Claude Code request failed. Try again.",
+      "unavailableDisabled": "Claude Code sign-in is turned off for this installation.",
+      "unavailableNotPersonal": "This provider is available on personal installations only.",
+      "checkAgain": "Check again",
+      "useModels": "Use Claude models",
+      "refreshModels": "Refresh models",
+      "noticeBody": "Requests to these models run through Claude Code and count toward your Claude plan. Anyone with access to this installation can use it.",
+      "limitations": "Text only: attachments and images are not sent. Tools are offered through instructions in the prompt.",
+      "manageUsage": "Manage usage"
     },
     "modelCount": "개 모델",
     "modelSingular": "개 모델",

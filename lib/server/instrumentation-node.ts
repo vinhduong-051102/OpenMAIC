@@ -56,6 +56,9 @@ export async function registerNode(): Promise<void> {
   const { warnAboutChatGPTPlanConfiguration } =
     await import('@/lib/server/chatgpt-plan/availability');
   warnAboutChatGPTPlanConfiguration();
+  const { warnAboutClaudeCodePlanConfiguration } =
+    await import('@/lib/server/claude-code-plan/availability');
+  warnAboutClaudeCodePlanConfiguration();
 
   const { validateServerConfig } = await import('@/lib/server/config-validation');
   validateServerConfig();
