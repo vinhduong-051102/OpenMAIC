@@ -11,6 +11,8 @@ import { useChatGPTPlanStatus } from '@/lib/chatgpt-plan/client';
 import { CHATGPT_PLAN_PROVIDER_ID } from '@/lib/chatgpt-plan/shared';
 import { useClaudeCodePlanStatus } from '@/lib/claude-code-plan/client';
 import { CLAUDE_CODE_PLAN_PROVIDER_ID } from '@/lib/claude-code-plan/shared';
+import { useGeminiCliPlanStatus } from '@/lib/gemini-cli-plan/client';
+import { GEMINI_CLI_PLAN_PROVIDER_ID } from '@/lib/gemini-cli-plan/shared';
 import type { ProviderId } from '@/lib/types/provider';
 
 import type { ModelSettingsView } from './client';
@@ -21,6 +23,7 @@ import { planProvider, type ServiceEntry } from './services';
 export const PERSONAL_ACCOUNT_REGISTRY_IDS: readonly string[] = [
   CHATGPT_PLAN_PROVIDER_ID,
   CLAUDE_CODE_PLAN_PROVIDER_ID,
+  GEMINI_CLI_PLAN_PROVIDER_ID,
 ];
 
 function personalAccount(
@@ -75,11 +78,14 @@ export function useServerAccountConnection(
   const claude = useClaudeCodePlanStatus(registryIds.includes(CLAUDE_CODE_PLAN_PROVIDER_ID));
   const chatgptConnected =
     chatgpt.status?.available === true && chatgpt.status.state === 'connected';
+  const gemini = useGeminiCliPlanStatus(registryIds.includes(GEMINI_CLI_PLAN_PROVIDER_ID));
   const claudeConnected = claude.status?.available === true && claude.status.state === 'connected';
+  const geminiConnected = gemini.status?.available === true && gemini.status.state === 'connected';
   return useCallback(
     (registryId) =>
       (registryId === CHATGPT_PLAN_PROVIDER_ID && chatgptConnected) ||
-      (registryId === CLAUDE_CODE_PLAN_PROVIDER_ID && claudeConnected),
-    [chatgptConnected, claudeConnected],
+      (registryId === CLAUDE_CODE_PLAN_PROVIDER_ID && claudeConnected) ||
+      (registryId === GEMINI_CLI_PLAN_PROVIDER_ID && geminiConnected),
+    [chatgptConnected, claudeConnected, geminiConnected],
   );
 }

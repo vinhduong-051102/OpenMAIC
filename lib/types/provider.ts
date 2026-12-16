@@ -27,7 +27,8 @@ export type BuiltInProviderId =
   | 'lemonade'
   | 'ollama'
   | 'chatgpt-plan'
-  | 'claude-code-plan';
+  | 'claude-code-plan'
+  | 'gemini-cli-plan';
 
 /**
  * Provider ID (built-in or custom)

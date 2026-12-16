@@ -1,0 +1,39 @@
+---
+title: Gemini (Gemini CLI sign-in)
+description: Use the Gemini CLI signed in with Google on the server's machine for model requests on a personal installation.
+---
+
+Use Gemini models from your Google account's plan on a personal OpenMAIC installation, through the [Gemini CLI](https://github.com/google-gemini/gemini-cli) that is already signed in with Google on the server's machine. No API key is needed.
+
+<Callout type="warn">
+Google offers no official way for third-party apps to use a Gemini plan. Google may refuse the CLI's requests for some accounts: free personal accounts, for example, are told that the client is no longer supported. It then works only with a plan that includes Gemini CLI (such as Google AI Pro or Gemini Code Assist Standard), and only while Google allows it. Turn this on only for your own use, and only if you accept that risk.
+</Callout>
+
+## Requirements
+
+- A personal installation with single-user sign-in (`OWNER_SINGLE_USER=true`). If the host registers identity methods, `singleUser` must be the only one. Anyone you give access to this installation, including anyone who knows its `ACCESS_CODE`, can use your Google account's Gemini plan.
+- `OPENMAIC_GEMINI_CLI_PLAN_ENABLED=true` in the server environment.
+- The `gemini` CLI installed on the machine that runs the OpenMAIC server, for the same OS user, and signed in with Google (`gemini`, then **Sign in with Google**). If it is not on the server's `PATH`, set `OPENMAIC_GEMINI_CLI_PATH` to the executable. If the account needs a Google Cloud project (Gemini Code Assist), keep `GOOGLE_CLOUD_PROJECT` in the server environment.
+
+When the flag is set on an installation that is not a personal one, the provider stays off and startup logs a warning that explains why.
+
+## Connect
+
+1. Restart the server after setting the variables.
+2. Open **Settings → Token Plan → International** and select **Gemini (Gemini CLI sign-in)**.
+3. The card shows whether the CLI is signed in with Google. If not, sign in on the server's machine and choose **Check again**.
+4. Choose **Use Gemini models**. The provider gets `gemini-2.5-pro`, `gemini-2.5-flash` and `gemini-2.5-flash-lite`. Select one in **Course Model Config**.
+
+## How requests run
+
+- Each request starts `gemini -p` with streaming JSON output in a private temporary folder. The prompt goes on standard input. OpenMAIC's system prompt replaces the CLI's own (`GEMINI_SYSTEM_MD`, a private temporary file that is deleted after the request).
+- Workspace settings in that folder (`.gemini/settings.json`), which take precedence over your user settings, turn off the CLI's built-in tools, skills, hooks and context files. Extensions and MCP servers are turned off with command-line options.
+- The CLI uses its own stored sign-in. OpenMAIC never reads, logs or stores it: the status check only reads which sign-in method the CLI's `settings.json` chose and whether the sign-in file exists. Variables such as `GEMINI_API_KEY`, `GOOGLE_API_KEY` and `GOOGLE_APPLICATION_CREDENTIALS`, and the app's own secrets, are removed from the CLI's environment.
+- Text only: attachments and images are not sent, with a warning.
+- Tools are described in the prompt and the model answers with `<tool_call>` blocks, which OpenMAIC turns into tool calls. This is less reliable than native tool calling.
+- Temperature, top-p, maximum output length and stop sequences are not supported and are left out, with a warning.
+
+## Usage and limits
+
+- Requests count toward your Google account's Gemini limits. **Manage plan** opens [Google One](https://one.google.com/).
+- When Google refuses the account, the limit is reached, or the CLI is signed out, the request stops with a message that says what to do.

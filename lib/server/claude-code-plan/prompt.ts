@@ -70,7 +70,7 @@ function toolOutputText(output: ToolResultOutput): string {
 }
 
 /** One message of the conversation as transcript text. */
-function messageText(message: Message, warnings: Warning[]): string {
+function messageText(message: Message, warnings: Warning[], label: string): string {
   if (message.role === 'system') return message.content;
   const parts: string[] = [];
   for (const part of message.content) {
@@ -86,10 +86,7 @@ function messageText(message: Message, warnings: Warning[]): string {
         parts.push(`[Attachment${name} (${part.mediaType}) omitted]`);
         if (!warnings.some((w) => w.type === 'unsupported' && w.feature === 'file-input'))
           warnings.push(
-            unsupported(
-              'file-input',
-              'Claude Code plan requests send text only; files were left out.',
-            ),
+            unsupported('file-input', `${label} requests send text only; files were left out.`),
           );
         break;
       }
@@ -110,13 +107,17 @@ function messageText(message: Message, warnings: Warning[]): string {
   return parts.join('\n');
 }
 
-function toolInstructions(options: CallOptions, warnings: Warning[]): string | undefined {
+function toolInstructions(
+  options: CallOptions,
+  warnings: Warning[],
+  label: string,
+): string | undefined {
   const choice = options.toolChoice;
   if (!options.tools?.length || choice?.type === 'none') return undefined;
   const tools = options.tools.flatMap((tool) => {
     if (tool.type !== 'function') {
       warnings.push(
-        unsupported(`tool ${tool.name}`, 'Claude Code plan requests offer function tools only.'),
+        unsupported(`tool ${tool.name}`, `${label} requests offer function tools only.`),
       );
       return [];
     }
@@ -156,8 +157,15 @@ function formatInstructions(options: CallOptions): string | undefined {
     .join('\n');
 }
 
-/** The CLI run for a call: its system prompt, its one user turn, and what was left out. */
-export function buildClaudeCodeRequest(options: CallOptions): ClaudeCodeRequest {
+/**
+ * The CLI run for a call: its system prompt, its one user turn, and what was
+ * left out. `label` names the provider in warnings (the Gemini CLI provider
+ * shares this format).
+ */
+export function buildClaudeCodeRequest(
+  options: CallOptions,
+  { label = 'Claude Code plan' }: { label?: string } = {},
+): ClaudeCodeRequest {
   const warnings: Warning[] = [];
   for (const [feature, value] of Object.entries({
     maxOutputTokens: options.maxOutputTokens,
@@ -171,10 +179,7 @@ export function buildClaudeCodeRequest(options: CallOptions): ClaudeCodeRequest 
   })) {
     if (value !== undefined)
       warnings.push(
-        unsupported(
-          feature,
-          'Claude Code plan requests do not take this setting; it was not sent.',
-        ),
+        unsupported(feature, `${label} requests do not take this setting; it was not sent.`),
       );
   }
 
@@ -184,7 +189,7 @@ export function buildClaudeCodeRequest(options: CallOptions): ClaudeCodeRequest 
     if (message.role === 'system') system.push(message.content);
     else turns.push(message);
   }
-  const tools = toolInstructions(options, warnings);
+  const tools = toolInstructions(options, warnings, label);
   const format = formatInstructions(options);
   if (tools) system.push(tools);
   if (format) system.push(format);
@@ -193,13 +198,14 @@ export function buildClaudeCodeRequest(options: CallOptions): ClaudeCodeRequest 
   let prompt: string;
   const only = turns.length === 1 && turns[0].role === 'user' ? turns[0] : undefined;
   if (only) {
-    prompt = messageText(only, warnings);
+    prompt = messageText(only, warnings, label);
   } else {
     prompt = [
       'The conversation so far is below. Write the next assistant turn only, without a speaker label or tags.',
       '',
       ...turns.map(
-        (message) => `<${message.role}>\n${messageText(message, warnings)}\n</${message.role}>`,
+        (message) =>
+          `<${message.role}>\n${messageText(message, warnings, label)}\n</${message.role}>`,
       ),
     ].join('\n');
   }

@@ -1389,7 +1389,8 @@
       "searxng": "SearXNG",
       "builtin": "Trình đọc tích hợp",
       "chatgpt-plan": "Gói ChatGPT",
-      "claude-code-plan": "Claude (đăng nhập Claude Code)"
+      "claude-code-plan": "Claude (đăng nhập Claude Code)",
+      "gemini-cli-plan": "Gemini (đăng nhập Gemini CLI)"
     },
     "chatgptPlan": {
       "usageLimit": "OpenMAIC đã dùng hết hạn mức được cấp trong gói ChatGPT của bạn. Hãy xem mức sử dụng trong phần cài đặt ChatGPT. https://chatgpt.com/settings/usage",
@@ -1450,6 +1451,24 @@
       "noticeBody": "Yêu cầu tới các model này chạy qua Claude Code và tính vào hạn mức gói Claude của bạn. Ai vào được bản cài đặt này đều dùng được.",
       "limitations": "Chỉ gửi văn bản: tệp đính kèm và hình ảnh không được gửi. Công cụ được mô tả qua hướng dẫn trong prompt.",
       "manageUsage": "Quản lý mức dùng"
+    },
+    "geminiCliPlan": {
+      "hint": "Dùng model Gemini theo gói của tài khoản Google, qua Gemini CLI đã đăng nhập Google trên máy chủ này. Không cần API key. Google có thể từ chối yêu cầu với một số tài khoản.",
+      "connected": "Gemini CLI đã đăng nhập Google trên máy này.",
+      "signedOut": "Gemini CLI chưa đăng nhập Google trên máy chủ. Chạy `gemini` trên máy đó, chọn \"Sign in with Google\" rồi thử lại.",
+      "cliMissing": "Không tìm thấy Gemini CLI trên máy chủ. Hãy cài đặt, hoặc đặt OPENMAIC_GEMINI_CLI_PATH trỏ tới nó, rồi thử lại.",
+      "usageLimit": "Tài khoản Google của bạn đã hết hạn mức Gemini. Hãy thử lại sau hoặc chọn model khác.",
+      "modelUnavailable": "Model Gemini đã chọn không dùng được. Hãy chọn model khác trong cài đặt.",
+      "accountIneligible": "Google từ chối yêu cầu Gemini CLI của tài khoản này. Có thể tài khoản cần gói có Gemini CLI (Google AI Pro hoặc Gemini Code Assist), hoặc Google không còn phục vụ ứng dụng này cho tài khoản.",
+      "requestFailed": "Yêu cầu tới Gemini CLI bị lỗi. Hãy thử lại.",
+      "unavailableDisabled": "Đăng nhập Gemini CLI đang tắt trên bản cài đặt này.",
+      "unavailableNotPersonal": "Nhà cung cấp này chỉ dùng được trên bản cài đặt cá nhân.",
+      "checkAgain": "Kiểm tra lại",
+      "useModels": "Dùng model Gemini",
+      "refreshModels": "Làm mới danh sách model",
+      "noticeBody": "Yêu cầu tới các model này chạy qua Gemini CLI và tính vào hạn mức Gemini của tài khoản Google. Ai vào được bản cài đặt này đều dùng được.",
+      "limitations": "Chỉ gửi văn bản: tệp đính kèm và hình ảnh không được gửi. Công cụ được mô tả qua hướng dẫn trong prompt.",
+      "manageUsage": "Quản lý gói"
     },
     "modelCount": "model",
     "modelSingular": "mô hình",

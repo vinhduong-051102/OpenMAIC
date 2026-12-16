@@ -59,6 +59,9 @@ export async function registerNode(): Promise<void> {
   const { warnAboutClaudeCodePlanConfiguration } =
     await import('@/lib/server/claude-code-plan/availability');
   warnAboutClaudeCodePlanConfiguration();
+  const { warnAboutGeminiCliPlanConfiguration } =
+    await import('@/lib/server/gemini-cli-plan/availability');
+  warnAboutGeminiCliPlanConfiguration();
 
   const { validateServerConfig } = await import('@/lib/server/config-validation');
   validateServerConfig();

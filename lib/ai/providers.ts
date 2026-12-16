@@ -53,6 +53,7 @@ import { applyModelMetadata, getCatalogThinkingCapability } from './model-metada
 import { findModelById, getCatalogAliasModelId } from './model-aliases';
 import { CHATGPT_USAGE_SETTINGS_URL } from '@/lib/chatgpt-plan/shared';
 import { CLAUDE_USAGE_SETTINGS_URL } from '@/lib/claude-code-plan/shared';
+import { GEMINI_USAGE_SETTINGS_URL } from '@/lib/gemini-cli-plan/shared';
 import {
   getDefaultThinkingConfig,
   getThinkingMode,
@@ -249,6 +250,20 @@ export const PROVIDERS: Record<ProviderId, ProviderConfig> = {
     requiresApiKey: false,
     serverAdapter: { usageUrl: CLAUDE_USAGE_SETTINGS_URL },
     icon: '/logos/claude.svg',
+    models: [],
+  },
+
+  // Gemini CLI plan usage (preview): the server runs the Gemini CLI that is
+  // signed in with Google on its machine, so requests use that account's
+  // Gemini plan with no API key. Its models come from lib/server/gemini-cli-plan.
+  'gemini-cli-plan': {
+    id: 'gemini-cli-plan',
+    name: 'Gemini (Gemini CLI sign-in)',
+    type: 'google',
+    defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    requiresApiKey: false,
+    serverAdapter: { usageUrl: GEMINI_USAGE_SETTINGS_URL },
+    icon: '/logos/gemini.svg',
     models: [],
   },
 

@@ -6,6 +6,7 @@
     "supported-models",
     "chatgpt-plan",
     "claude-code-plan",
+    "gemini-cli-plan",
     "deployment",
     "hosting",
     "voxcpm",

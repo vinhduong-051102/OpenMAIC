@@ -1389,7 +1389,8 @@
       "searxng": "SearXNG",
       "builtin": "Leitor integrado",
       "chatgpt-plan": "Plano do ChatGPT",
-      "claude-code-plan": "Claude (Claude Code sign-in)"
+      "claude-code-plan": "Claude (Claude Code sign-in)",
+      "gemini-cli-plan": "Gemini (Gemini CLI sign-in)"
     },
     "chatgptPlan": {
       "usageLimit": "O OpenMAIC atingiu o limite de uso do seu plano ChatGPT. Consulte o uso nas configurações do ChatGPT. https://chatgpt.com/settings/usage",
@@ -1450,6 +1451,24 @@
       "noticeBody": "Requests to these models run through Claude Code and count toward your Claude plan. Anyone with access to this installation can use it.",
       "limitations": "Text only: attachments and images are not sent. Tools are offered through instructions in the prompt.",
       "manageUsage": "Manage usage"
+    },
+    "geminiCliPlan": {
+      "hint": "Use Gemini models from your Google account's plan through the Gemini CLI signed in with Google on this server's machine. No API key is needed. Google may refuse these requests for some accounts.",
+      "connected": "Gemini CLI is signed in with Google on this machine.",
+      "signedOut": "Gemini CLI is not signed in with Google on the server's machine. Run `gemini` there, choose \"Sign in with Google\", then try again.",
+      "cliMissing": "The Gemini CLI was not found on the server's machine. Install it, or set OPENMAIC_GEMINI_CLI_PATH to its location, then try again.",
+      "usageLimit": "Your Google account has reached its Gemini usage limit. Try again later or choose another model.",
+      "modelUnavailable": "The selected Gemini model is unavailable. Choose another model in settings.",
+      "accountIneligible": "Google refused Gemini CLI requests for this account. It may need a plan that includes Gemini CLI (Google AI Pro or Gemini Code Assist), or Google no longer serves this client for the account.",
+      "requestFailed": "The Gemini CLI request failed. Try again.",
+      "unavailableDisabled": "Gemini CLI sign-in is turned off for this installation.",
+      "unavailableNotPersonal": "This provider is available on personal installations only.",
+      "checkAgain": "Check again",
+      "useModels": "Use Gemini models",
+      "refreshModels": "Refresh models",
+      "noticeBody": "Requests to these models run through the Gemini CLI and count toward your Google account's Gemini limits. Anyone with access to this installation can use it.",
+      "limitations": "Text only: attachments and images are not sent. Tools are offered through instructions in the prompt.",
+      "manageUsage": "Manage plan"
     },
     "modelCount": "modelos",
     "modelSingular": "modelo",
