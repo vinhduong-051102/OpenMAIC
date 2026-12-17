@@ -139,6 +139,13 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* One shared, quiet scrollbar for every scroller: thin with a muted thumb.
+     Standard properties only, so Chrome and Firefox render the same. Scoped
+     surfaces (PBL, mobile) have their own unlayered rules and still win. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--foreground) 24%, transparent) transparent;
+  }
   html {
     /* Always render the vertical scrollbar so layout doesn't horizontally
        shift when content grows/shrinks across the viewport-height threshold
