@@ -102,6 +102,22 @@ describe('interactive frame fit to content', () => {
     expect(cue()).toBeNull();
   });
 
+  it('scales with zoom on Chromium so the page text stays sharp', async () => {
+    Object.defineProperty(navigator, 'userAgentData', {
+      configurable: true,
+      value: { brands: [{ brand: 'Chromium', version: '140' }] },
+    });
+    try {
+      await renderHost();
+      await report({ width: 1280, height: 900 }, 180);
+      expect(iframe().style.transform).toBe('');
+      expect(iframe().style.zoom).toBe('0.8');
+      expect(Number.parseFloat(iframe().style.width)).toBeCloseTo(1600);
+    } finally {
+      delete (navigator as { userAgentData?: unknown }).userAgentData;
+    }
+  });
+
   it('ignores extent reports from other windows', async () => {
     await renderHost();
     await report({ width: 1280, height: 900 }, 180, window);

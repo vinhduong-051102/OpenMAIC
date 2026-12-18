@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type CSSProperties,
+} from 'react';
 import {
   createInteractiveMediaSession,
   mediaDocumentId,
@@ -31,6 +38,21 @@ import {
   makeInteractiveElementRef,
 } from '@/lib/workbench/element-refs';
 import { InteractiveMoreBelowCue } from './InteractiveMoreBelowCue';
+
+/**
+ * Chromium draws an iframe under `transform: scale` at its unscaled size and
+ * resamples the bitmap, so a GenUI page's text blurs at fractional scales.
+ * CSS `zoom` on the iframe scales the framed document itself, drawn sharp at
+ * its final size with the same logical viewport, layout and hit testing.
+ * Engines without `navigator.userAgentData` (Firefox, Safari) keep the
+ * transform, whose effect on the framed page they already render well.
+ */
+function scaleIframeWithZoom(): boolean {
+  const brands = (navigator as Navigator & { userAgentData?: { brands?: { brand: string }[] } })
+    .userAgentData?.brands;
+  return !!brands?.some((entry) => entry.brand === 'Chromium');
+}
+const subscribeNever = () => () => undefined;
 
 type InteractivePickerMessage = {
   __maicInteractive?: boolean;
@@ -326,6 +348,8 @@ function PooledIframe({
   const documentToken = entry.srcDoc ? `srcDoc:${entry.srcDoc}` : `src:${entry.src ?? ''}`;
   const rect = entry.rect;
   const fit = useGenUiFit(rect, documentToken);
+  // Server render and hydration use the transform; the client then picks.
+  const zoomScale = useSyncExternalStore(subscribeNever, scaleIframeWithZoom, () => false);
   const handleFitMessage = fit.handleMessage;
   // A new fit key restarts the fit; the page only re-posts when its own size
   // changes, so ask for its current extent.
@@ -438,8 +462,9 @@ function PooledIframe({
     width: viewport?.width ?? GENUI_LOGICAL_WIDTH,
     height: viewport?.height ?? GENUI_LOGICAL_HEIGHT,
     border: 0,
-    transform: `scale(${viewport?.scale ?? 0})`,
-    transformOrigin: 'top left',
+    ...(zoomScale
+      ? { zoom: viewport?.scale ?? 0 }
+      : { transform: `scale(${viewport?.scale ?? 0})`, transformOrigin: 'top left' }),
   };
 
   return (
