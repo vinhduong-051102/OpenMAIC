@@ -106,7 +106,9 @@ const DOCUMENT_EXTRACTOR_MANIFEST: Record<string, DocumentExtractorManifestEntry
   unpdf: {
     id: 'unpdf',
     displayName: 'unpdf',
-    version: '1',
+    // 2: pages with little text take the text read in their images (OCR), so
+    // an extraction made by 1 is not reused for the same bytes.
+    version: '2',
     supportedMimeTypes: [DOCUMENT_MIME_TYPES.pdf],
     requiresServiceConfig: false,
     capabilities: {
@@ -115,7 +117,7 @@ const DOCUMENT_EXTRACTOR_MANIFEST: Record<string, DocumentExtractorManifestEntry
       tables: false,
       formulas: false,
       layout: false,
-      ocr: false,
+      ocr: true,
       async: false,
     },
   },

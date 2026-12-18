@@ -151,6 +151,7 @@ import { parseWithMinerUCloud } from './mineru-cloud';
 import { parseWithMiniCPMOCR } from './minicpm-ocr';
 import { parseWithAliDocMindClient } from './alidocmind-client';
 import { parseWithDeepSeekOCR } from './deepseek-ocr';
+import { pdfOcrEnabled, readTextInPageImages, withPageOcr, type OcrImage } from './image-ocr';
 import { providerFetch, type ProviderFetchPolicy } from '@/lib/server/provider-fetch';
 import { MaterialSourceRefusedError } from '@/lib/server/material-extraction/errors';
 
@@ -335,7 +336,7 @@ export async function parsePDF(
 
   switch (config.providerId) {
     case 'unpdf':
-      result = await parseWithUnpdf(pdfBuffer, config.textOnly === true);
+      result = await parseWithUnpdf(pdfBuffer, config.textOnly === true, config.signal);
       break;
 
     case 'mineru':
@@ -373,7 +374,11 @@ export async function parsePDF(
 /**
  * Parse PDF using unpdf (existing implementation)
  */
-async function parseWithUnpdf(pdfBuffer: Buffer, textOnly = false): Promise<ParsedPdfContent> {
+async function parseWithUnpdf(
+  pdfBuffer: Buffer,
+  textOnly = false,
+  signal?: AbortSignal,
+): Promise<ParsedPdfContent> {
   const uint8Array = new Uint8Array(pdfBuffer);
   const pdf = await getDocumentProxy(
     uint8Array,
@@ -386,10 +391,11 @@ async function parseWithUnpdf(pdfBuffer: Buffer, textOnly = false): Promise<Pars
   );
   const numPages = pdf.numPages;
 
-  // Extract text using the document proxy
-  const { text: pdfText } = await extractText(pdf, {
-    mergePages: true,
-  });
+  // Extract text using the document proxy, page by page (merged below as
+  // unpdf's own `mergePages` does) so a page with little text can take the
+  // text read in its images.
+  const { text: pageTexts } = await extractText(pdf, { mergePages: false });
+  const pageImagesForOcr: OcrImage[][] = Array.from({ length: numPages }, () => []);
 
   // Extract images using the same document proxy
   const images: string[] = [];
@@ -424,6 +430,11 @@ async function parseWithUnpdf(pdfBuffer: Buffer, textOnly = false): Promise<Pars
           imageCounter++;
           const imgId = `img_${imageCounter}`;
           images.push(base64);
+          pageImagesForOcr[pageNum - 1].push({
+            png: pngBuffer,
+            width: imgData.width,
+            height: imgData.height,
+          });
           pdfImagesMeta.push({
             id: imgId,
             src: base64,
@@ -440,12 +451,35 @@ async function parseWithUnpdf(pdfBuffer: Buffer, textOnly = false): Promise<Pars
     }
   }
 
+  let ocrPages = 0;
+  if (!textOnly && pdfOcrEnabled()) {
+    const ocr = await readTextInPageImages(
+      pageTexts.map((text, index) => ({
+        pageNumber: index + 1,
+        text,
+        images: pageImagesForOcr[index],
+      })),
+      pageTexts.join('\n'),
+      { signal },
+    );
+    if (ocr.candidates > 0) {
+      log.info(
+        `OCR read ${ocr.pagesRead}/${ocr.candidates} image page(s), text on ${ocr.texts.size}` +
+          (ocr.stoppedEarly ? ' (stopped at its limit)' : ''),
+      );
+    }
+    pageTexts.splice(0, pageTexts.length, ...withPageOcr(pageTexts, ocr.texts));
+    ocrPages = ocr.texts.size;
+  }
+  const pdfText = pageTexts.join('\n').replace(/\s+/g, ' ');
+
   return {
     text: pdfText,
     images,
     metadata: {
       pageCount: numPages,
       parser: 'unpdf',
+      ...(ocrPages > 0 ? { ocrPages } : {}),
       imageMapping: Object.fromEntries(pdfImagesMeta.map((m) => [m.id, m.src])),
       pdfImages: pdfImagesMeta,
     },

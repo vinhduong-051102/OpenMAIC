@@ -31,6 +31,10 @@ const nextConfig: NextConfig = {
       // Docker (Alpine/musl) deployments. Force-include every sharp-libvips
       // native lib dir.
       'node_modules/.pnpm/@img+sharp-libvips-*/node_modules/@img/sharp-libvips-*/lib/**',
+      // tesseract.js loads its worker script and WebAssembly core by path at
+      // runtime, which the output tracer does not follow.
+      'node_modules/.pnpm/tesseract.js@*/node_modules/tesseract.js/src/**',
+      'node_modules/.pnpm/tesseract.js-core@*/node_modules/tesseract.js-core/**',
     ],
   },
   typescript: {
@@ -59,6 +63,9 @@ const nextConfig: NextConfig = {
     // figure crops). Its platform binary is a `.node` file that cannot be
     // bundled; it is loaded natively from node_modules instead.
     '@napi-rs/canvas',
+    // OCR of PDF images (lib/pdf/image-ocr.ts): it starts its engine in a
+    // worker thread from its own files, which bundling would break.
+    'tesseract.js',
   ],
   // Testing the app on a phone over the LAN: Next serves dev resources only to
   // the origins listed here, and a page from another host renders but cannot

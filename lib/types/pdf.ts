@@ -57,6 +57,8 @@ export interface ParsedPdfContent {
      */
     textFormat?: 'text' | 'markdown';
     processingTime?: number;
+    /** Pages whose text was completed by reading their images (unpdf OCR). */
+    ocrPages?: number;
     taskId?: string; // MinerU task ID
     /** Image ID to base64 URL mapping (used in generation pipeline) */
     imageMapping?: Record<string, string>; // e.g., { "img_1": "data:image/png;base64,..." }

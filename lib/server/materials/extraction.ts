@@ -28,7 +28,8 @@ import { randomUUID } from 'node:crypto';
 
 import { buildDocumentBundle, type ParsedDocumentImage } from '@/lib/document/bundle';
 import { MAX_REMOTE_IMAGE_BATCH_BYTES } from '@/lib/server/bounded-download';
-import { normalizeDocumentMimeType } from '@/lib/document/mime';
+import { DOCUMENT_MIME_TYPES, normalizeDocumentMimeType } from '@/lib/document/mime';
+import { getDocumentExtractorManifestEntry } from '@/lib/document/extractors/manifest';
 import { countWords } from '@/lib/document/split';
 import { MAX_VISION_IMAGES } from '@/lib/constants/generation';
 import { createLogger } from '@/lib/logger';
@@ -167,6 +168,15 @@ function canonical(value: unknown): unknown {
  */
 export function extractionIdentityKey(mimeType: string, services: ExtractionServices): string {
   const document = services.document;
+  // The document extractor's version too (the configured one, else the local
+  // PDF parser): a new version reads more (e.g. unpdf 2 reads text in images),
+  // so an extraction made by an older one is not reused.
+  const extractorId =
+    document?.providerId ??
+    (mimeType.toLowerCase() === DOCUMENT_MIME_TYPES.pdf ? 'unpdf' : undefined);
+  const extractorVersion = extractorId
+    ? (getDocumentExtractorManifestEntry(extractorId)?.version ?? null)
+    : null;
   return JSON.stringify([
     mimeType.toLowerCase(),
     services.documentStatus ?? null,
@@ -182,6 +192,7 @@ export function extractionIdentityKey(mimeType: string, services: ExtractionServ
     services.asr
       ? [services.asr.providerId, services.asr.modelId ?? null, services.asr.baseUrl ?? null]
       : null,
+    extractorVersion,
   ]);
 }
 
