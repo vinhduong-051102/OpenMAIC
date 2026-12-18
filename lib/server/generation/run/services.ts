@@ -92,6 +92,7 @@ import { STEP_DEADLINES_MS } from './deadline';
 import { ownerAssetExists } from './media';
 import type { RunNarrationTarget } from './narration-voice';
 import { readDocumentPlanPart, saveDocumentPlan } from './store';
+import { chapterModelCall, splitDocumentByTopic } from './topic-split';
 
 export interface NarrateClipInput {
   target: RunNarrationTarget;
@@ -430,7 +431,15 @@ export const defaultRunStepServices: RunStepServices = {
           `The split plan ${plan.part.planId} of these materials is gone; part ${plan.part.index + 1} cannot be made`,
         );
       }
-      return analyzedBundle(saved.parts, { ...plan.part, count: saved.count }, ctx);
+      return analyzedBundle(
+        saved.parts,
+        {
+          ...plan.part,
+          count: saved.count,
+          ...(saved.topics?.length ? { topics: saved.topics } : {}),
+        },
+        ctx,
+      );
     }
     // Extracted in the background since their upload (lib/server/materials/
     // extraction.ts): the step waits for what is still extracting, and reads
@@ -486,16 +495,27 @@ export const defaultRunStepServices: RunStepServices = {
       clearTimeout(linkedImagesTimer);
     }
     // Too long for one course: read and split once, here; the plan is saved
-    // for the runs of the later parts. The count is the parts the split made.
+    // for the runs of the later parts. The count is the parts the split made:
+    // on the topics a model names in the materials, or by length when it
+    // cannot (see splitDocumentByTopic).
     const count = documentPartCountOf(parts);
-    const segments = count > 1 ? splitDocumentParts(parts, count) : [parts];
-    if (segments.length > 1 && plan?.planId) {
-      await saveDocumentPlan(plan.planId, ownerId, segments);
-      return analyzedBundle(
-        segments[0]!,
-        { planId: plan.planId, index: 0, count: segments.length },
-        ctx,
-      );
+    if (count > 1 && plan?.planId) {
+      const byTopic = await splitDocumentByTopic(parts, chapterModelCall(ownerId), ctx);
+      const segments = byTopic?.segments ?? splitDocumentParts(parts, count);
+      if (segments.length > 1) {
+        const topics = byTopic?.titles;
+        await saveDocumentPlan(plan.planId, ownerId, segments, topics);
+        return analyzedBundle(
+          segments[0]!,
+          {
+            planId: plan.planId,
+            index: 0,
+            count: segments.length,
+            ...(topics?.[0]?.length ? { topics: topics[0] } : {}),
+          },
+          ctx,
+        );
+      }
     }
     return analyzedBundle(parts, undefined, ctx);
   },

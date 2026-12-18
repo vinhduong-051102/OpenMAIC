@@ -221,11 +221,12 @@ function topicFromRequirement(requirement: string): string {
 }
 
 /** What a course of one part of a long material is told about it. */
-function documentPartNote({ index, count }: DocumentPart): string {
+function documentPartNote({ index, count, topics }: DocumentPart): string {
   return (
     `Note: the attached material is long and is taught as ${count} consecutive courses. ` +
     `This course is part ${index + 1} of ${count}: teach the content of the material text given here ` +
-    `in full, and do not cover the other parts.`
+    `in full, and do not cover the other parts.` +
+    (topics?.length ? ` This part covers: ${topics.join('; ')}.` : '')
   );
 }
 

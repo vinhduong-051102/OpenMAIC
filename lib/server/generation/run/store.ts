@@ -639,6 +639,7 @@ export async function saveDocumentPlan(
   planId: string,
   ownerId: string,
   parts: ReadonlyArray<ReadonlyArray<ParsedDocumentPart>>,
+  topics?: ReadonlyArray<ReadonlyArray<string>>,
 ): Promise<void> {
   const { withTransaction } = await provider();
   await withTransaction(async (tx) => {
@@ -651,7 +652,16 @@ export async function saveDocumentPlan(
       await tx.query(
         `INSERT INTO generation_document_plan_parts (plan_id, part_index, content)
          VALUES ($1, $2, $3::jsonb)`,
-        [planId, index, encodeJson(part, 'document plan part')],
+        [
+          planId,
+          index,
+          // With its topics, a part is saved as { parts, topics }; a plain
+          // array (as plans saved before topics) otherwise.
+          encodeJson(
+            topics?.[index]?.length ? { parts: part, topics: topics[index] } : part,
+            'document plan part',
+          ),
+        ],
       );
     }
   });
@@ -665,9 +675,12 @@ export async function readDocumentPlanPart(
   planId: string,
   ownerId: string,
   index: number,
-): Promise<{ parts: ParsedDocumentPart[]; count: number } | null> {
+): Promise<{ parts: ParsedDocumentPart[]; count: number; topics?: string[] } | null> {
   const { pool } = await provider();
-  const result = await pool.query<{ content: ParsedDocumentPart[]; part_count: number }>(
+  const result = await pool.query<{
+    content: ParsedDocumentPart[] | { parts: ParsedDocumentPart[]; topics?: string[] };
+    part_count: number;
+  }>(
     `SELECT p.content, d.part_count
        FROM generation_document_plans d
        JOIN generation_document_plan_parts p ON p.plan_id = d.id
@@ -675,7 +688,14 @@ export async function readDocumentPlanPart(
     [planId, ownerId, index],
   );
   const row = result.rows[0];
-  return row ? { parts: row.content, count: Number(row.part_count) } : null;
+  if (!row) return null;
+  const count = Number(row.part_count);
+  if (Array.isArray(row.content)) return { parts: row.content, count };
+  return {
+    parts: row.content.parts,
+    count,
+    ...(row.content.topics?.length ? { topics: row.content.topics } : {}),
+  };
 }
 
 /** Forget a split plan (its last part completed, or its chain ended). */

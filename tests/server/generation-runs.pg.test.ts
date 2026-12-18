@@ -806,6 +806,36 @@ describe.skipIf(!contractUrl)('generation runs on PostgreSQL', () => {
     });
   });
 
+  it('keeps the topics of each part of a split plan, and reads plans saved without them', async () => {
+    const material = (text: string) => ({
+      source: { id: 'mat-1', name: 'long.pdf', size: 1, order: 0 },
+      text,
+      rawTextLength: text.length,
+      images: [],
+    });
+    const run = await start(runInput({ materialIds: ['mat-1'] }));
+    await saveDocumentPlan(
+      run.id,
+      OWNER,
+      [[material('part 1')], [material('part 2')]],
+      [['Intro', 'Trees'], []],
+    );
+    expect(await readDocumentPlanPart(run.id, OWNER, 0)).toEqual({
+      parts: [material('part 1')],
+      count: 2,
+      topics: ['Intro', 'Trees'],
+    });
+    expect(await readDocumentPlanPart(run.id, OWNER, 1)).toEqual({
+      parts: [material('part 2')],
+      count: 2,
+    });
+    await saveDocumentPlan(run.id, OWNER, [[material('a')], [material('b')]]);
+    expect(await readDocumentPlanPart(run.id, OWNER, 1)).toEqual({
+      parts: [material('b')],
+      count: 2,
+    });
+  });
+
   it('makes a course of each part of materials too long for one, one part after the other', async () => {
     const plans: Array<unknown> = [];
     const readied: string[][] = [];

@@ -26,6 +26,8 @@ export interface DocumentPart {
   planId: string;
   index: number;
   count: number;
+  /** The topics this part covers, when the materials were split on topics. */
+  topics?: string[];
 }
 
 /** The words of a text: its runs of non-whitespace characters (split on `\s+`). */
@@ -147,6 +149,39 @@ export function splitDocumentParts(
     if (cut >= total) break;
     cuts.push(cut);
   }
+  return segmentsAt(ordered, starts, cuts);
+}
+
+/**
+ * The materials (in bundle order) cut at `cuts`: offsets into their texts
+ * joined in order, increasing, within (0, total). Images go as in
+ * {@link splitDocumentParts}.
+ */
+export function splitDocumentPartsAt(
+  parts: readonly ParsedDocumentPart[],
+  cuts: readonly number[],
+): ParsedDocumentPart[][] {
+  const ordered = [...parts].sort((a, b) => a.source.order - b.source.order);
+  const starts: number[] = [];
+  let offset = 0;
+  for (const part of ordered) {
+    starts.push(offset);
+    offset += part.text.length;
+  }
+  const kept: number[] = [];
+  for (const cut of cuts) {
+    if (cut > (kept.at(-1) ?? 0) && cut < offset) kept.push(cut);
+  }
+  return segmentsAt(ordered, starts, kept);
+}
+
+function segmentsAt(
+  ordered: readonly ParsedDocumentPart[],
+  starts: readonly number[],
+  cuts: readonly number[],
+): ParsedDocumentPart[][] {
+  const last = ordered.at(-1);
+  const total = last ? starts[starts.length - 1]! + last.text.length : 0;
   const bounds = [0, ...cuts, total];
 
   const segments: ParsedDocumentPart[][] = [];
