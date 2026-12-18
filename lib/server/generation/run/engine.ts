@@ -76,6 +76,7 @@ import {
 } from '@/lib/server/generation-run-hooks/runtime';
 import type { GeneratedAgentConfig, Scene, Stage } from '@/lib/types/stage';
 import { lazyBoundedMap } from '@/lib/utils/concurrency';
+import type { DocumentPart } from '@/lib/document/split';
 
 import {
   appendRunScene,
@@ -131,6 +132,7 @@ import type { RunMaterialImage, RunStepServices } from './services';
 import {
   commitGenerationRun,
   commitGenerationRunIn,
+  createDocumentPartRunIn,
   currentOwnerOf,
   fenceGenerationRunWriteIn,
   hasMediaWorkIn,
@@ -139,6 +141,7 @@ import {
   readGenerationRunMedia,
   readGenerationRunSteps,
   refuseGenerationRunExecution,
+  reportGenerationRunStarted,
   type ClaimedRun,
   type StepCommit,
   type StoredRun,
@@ -215,6 +218,20 @@ function topicFromRequirement(requirement: string): string {
   return trimmed.length <= 500 ? trimmed : trimmed.substring(0, 500).trim() + '...';
 }
 
+/** What a course of one part of a long material is told about it. */
+function documentPartNote({ index, count }: DocumentPart): string {
+  return (
+    `Note: the attached material is long and is taught as ${count} consecutive courses. ` +
+    `This course is part ${index + 1} of ${count}: teach the content of the material text given here ` +
+    `in full, and do not cover the other parts.`
+  );
+}
+
+/** The course title of one part of a long material: the part's number after it. */
+export function documentPartTitle(title: string, documentPart?: DocumentPart): string {
+  return documentPart ? `${title} (${documentPart.index + 1}/${documentPart.count})` : title;
+}
+
 /** The learner profile line the actions step reads. */
 export function learnerProfileText(input: GenerationRunInput): string | undefined {
   const { nickname, bio } = input.learnerProfile ?? {};
@@ -222,9 +239,15 @@ export function learnerProfileText(input: GenerationRunInput): string | undefine
 }
 
 /** The requirements the outline and the first scene are generated with. */
-export function runRequirements(input: GenerationRunInput, webSearch: boolean): UserRequirements {
+export function runRequirements(
+  input: GenerationRunInput,
+  webSearch: boolean,
+  documentPart?: DocumentPart,
+): UserRequirements {
   return {
-    requirement: input.requirement,
+    requirement: documentPart
+      ? `${input.requirement}\n\n${documentPartNote(documentPart)}`
+      : input.requirement,
     ...(input.learnerProfile?.nickname ? { userNickname: input.learnerProfile.nickname } : {}),
     ...(input.learnerProfile?.bio ? { userBio: input.learnerProfile.bio } : {}),
     ...(webSearch ? { webSearch: true } : {}),
@@ -247,6 +270,8 @@ interface MaterialOutput {
   imageMapping?: ImageMapping;
   /** The course's id, minted with its first assets. */
   stageId?: string;
+  /** The part of materials too long for one course this course is made of. */
+  documentPart?: DocumentPart;
 }
 interface ResearchOutput {
   webSearch: boolean;
@@ -460,6 +485,8 @@ async function executeClaimedRun(
     return run.outline;
   };
   const agents = () => output<AgentsOutput>('agents')!;
+  /** The part of long materials the course is made of; none when they fit one course. */
+  const documentPart = () => output<MaterialOutput>('material-analysis')?.documentPart;
 
   /** The material images, as the browser's session hands them to the outline and the scenes. */
   const materialImages = (): { pdfImages?: PdfImage[]; imageMapping?: ImageMapping } => {
@@ -527,7 +554,7 @@ async function executeClaimedRun(
                 // the classroom generates the rest with the task-engine flag only.
                 requirements:
                   sceneIndex === 0
-                    ? runRequirements(input, research?.webSearch === true)
+                    ? runRequirements(input, research?.webSearch === true, documentPart())
                     : taskEngineMode
                       ? ({ taskEngineMode: true } as UserRequirements)
                       : undefined,
@@ -615,16 +642,19 @@ async function executeClaimedRun(
         // No step deadline around the wait: a material queued behind other
         // extractions waits its turn, and each extraction has the step's
         // budget once a worker runs it (awaitOwnerMaterialExtractions).
-        const analyzed = await services.analyzeMaterials(owner, input.materialIds, {
-          log,
-          signal,
-        });
+        const analyzed = await services.analyzeMaterials(
+          owner,
+          input.materialIds,
+          { log, signal },
+          input.documentPart,
+        );
+        const part = analyzed.documentPart ? { documentPart: analyzed.documentPart } : {};
         // What the outline will not see in full, as the preview warns about it.
         const warnings = analyzed.truncated
           ? { events: [{ type: 'material_truncated' as const, data: { ...analyzed.truncated } }] }
           : {};
         if (analyzed.images.length === 0) {
-          return done({ pdfText: analyzed.text } satisfies MaterialOutput, warnings);
+          return done({ pdfText: analyzed.text, ...part } satisfies MaterialOutput, warnings);
         }
         // The images become assets of the course, whose id is minted now.
         const stageId = generateClassroomId();
@@ -633,6 +663,7 @@ async function executeClaimedRun(
             pdfText: analyzed.text,
             ...(await storeMaterialImages(stageId, analyzed.images)),
             stageId,
+            ...part,
           } satisfies MaterialOutput,
           warnings,
         );
@@ -823,7 +854,7 @@ async function executeClaimedRun(
         services.outline(
           owner,
           {
-            requirements: runRequirements(input, research?.webSearch === true),
+            requirements: runRequirements(input, research?.webSearch === true, documentPart()),
             ...(pdfText ? { pdfText } : {}),
             ...materialImages(),
             ...(research?.context ? { researchContext: research.context } : {}),
@@ -880,7 +911,10 @@ async function executeClaimedRun(
 
   const resolveAgents = async (): Promise<AgentsOutput> => {
     const { outlines, languageDirective, courseTitle, taskEngineMode } = outline();
-    const name = courseTitle || topicFromRequirement(input.requirement);
+    const name = documentPartTitle(
+      courseTitle || topicFromRequirement(input.requirement),
+      documentPart(),
+    );
     const presets = async (agentIds: readonly string[]): Promise<GenerationRunAgentsResult> => {
       const configs = await services.presetAgents(owner, agentIds);
       return {
@@ -1677,7 +1711,9 @@ async function executeClaimedRun(
   const complete = async (): Promise<void> => {
     const stageId = agents().stage.id;
     let committed: StoredRun | undefined;
+    let nextPart: StoredRun | undefined;
     const unplaced = unplacedMedia();
+    const part = documentPart();
     const events: NewGenerationRunEvent[] = [
       ...unplaced.events,
       { type: 'completed', data: { stageId } },
@@ -1696,10 +1732,24 @@ async function executeClaimedRun(
           patch: { state: 'completed', step: null, releaseLease: true },
           events,
         });
+        // Long materials: the next part's course is started as this one
+        // completes, in the same commit (so exactly once).
+        if (part && part.index + 1 < part.count) {
+          nextPart = await createDocumentPartRunIn(tx, committed, {
+            ...input,
+            documentPart: { index: part.index + 1, count: part.count },
+          });
+        }
       },
     });
     run = committed!;
     reportCommittedRunEvents(run, events, currentOwnerOf);
+    if (nextPart) {
+      reportGenerationRunStarted(nextPart);
+      log.info(
+        `Started run ${nextPart.id} for part ${part!.index + 2}/${part!.count} of the materials`,
+      );
+    }
     for (const checkpoint of unplaced.steps) steps.set(checkpoint.id, checkpoint.output);
   };
 

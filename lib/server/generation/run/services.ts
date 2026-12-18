@@ -30,6 +30,7 @@ import type { PdfImage } from '@/lib/types/generation';
 import { TTS_PROVIDERS } from '@/lib/audio/constants';
 import type { BuiltInTTSProviderId, TTSProviderId } from '@/lib/audio/types';
 import { buildDocumentBundle, type ParsedDocumentPart } from '@/lib/document/bundle';
+import { documentPartCountOf, splitDocumentParts, type DocumentPart } from '@/lib/document/split';
 import { normalizeDocumentMimeType } from '@/lib/document/mime';
 import { resolveAgentsForOwner } from '@/lib/server/agents/registry';
 import { resolveClassroomMaterials } from '@/lib/server/classroom-materials';
@@ -121,6 +122,11 @@ export interface AnalyzedMaterials {
   images: RunMaterialImage[];
   /** What the bundle left out, as the generation preview warned about it. */
   truncated?: MaterialTruncation;
+  /**
+   * The part of the materials this bundle is, when they are too long for one
+   * course (each part its own course); absent when they fit one.
+   */
+  documentPart?: DocumentPart;
 }
 
 /** The material text and images the outline does not see in full. */
@@ -174,11 +180,17 @@ export interface RunStepServices {
    * no analysis.
    */
   materialsReady(ownerId: string, materialIds: string[]): Promise<boolean>;
-  /** Extract and bundle the owner's materials: the outline's source text and the images. */
+  /**
+   * Extract and bundle the owner's materials: the outline's source text and
+   * the images. Materials too long for one course are split into parts: the
+   * bundle is of part `part.index` of `part.count` (the first part when no
+   * part is given; the count then follows from their length).
+   */
   analyzeMaterials(
     ownerId: string,
     materialIds: string[],
     ctx: StepContext,
+    part?: DocumentPart,
   ): Promise<AnalyzedMaterials>;
   /** Research the requirement; null when the webSearch slot resolves to nothing. */
   research(
@@ -367,7 +379,7 @@ export const defaultRunStepServices: RunStepServices = {
     );
   },
 
-  async analyzeMaterials(ownerId, materialIds, ctx) {
+  async analyzeMaterials(ownerId, materialIds, ctx, part) {
     // Extracted in the background since their upload (lib/server/materials/
     // extraction.ts): the step waits for what is still extracting, and reads
     // the stored results.
@@ -421,10 +433,18 @@ export const defaultRunStepServices: RunStepServices = {
     } finally {
       clearTimeout(linkedImagesTimer);
     }
-    const bundle = buildDocumentBundle(parts);
+    // Too long for one course: this run's part of them, of the count the
+    // first part decided (the same materials split the same way each time).
+    const count = part?.count ?? documentPartCountOf(parts);
+    const segments = count > 1 ? splitDocumentParts(parts, count) : [parts];
+    const index = Math.min(part?.index ?? 0, segments.length - 1);
+    const documentPart: DocumentPart | undefined =
+      segments.length > 1 ? { index, count: segments.length } : undefined;
+    const bundle = buildDocumentBundle(segments[index]!);
     const truncated: MaterialTruncation = bundleTruncation(bundle);
     return {
       ...(Object.keys(truncated).length > 0 ? { truncated } : {}),
+      ...(documentPart ? { documentPart } : {}),
       text: bundle.text,
       // An image whose bytes cannot be read is left out, never failing the step.
       images: bundle.images.flatMap(({ src, ...image }) => {

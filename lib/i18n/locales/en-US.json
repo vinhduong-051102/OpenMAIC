@@ -1194,6 +1194,7 @@
     "classroomReady": "Your personalized AI learning environment has been generated successfully.",
     "aiWorking": "AI Agents Working...",
     "textTruncated": "Document text is long, using first {{n}} characters for generation",
+    "documentSplitIntoCourses": "Document is long: {{n}} consecutive courses will be created to cover all of it",
     "imageTruncated": "{{total}} images found, exceeding the {{max}} image limit. Extra images will use text descriptions only",
     "agentGeneration": "Generating Classroom Roles",
     "agentGenerationDesc": "Generating roles based on course content...",

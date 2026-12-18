@@ -1194,6 +1194,7 @@
     "classroomReady": "パーソナライズされたAI学習環境が正常に生成されました。",
     "aiWorking": "AIエージェントが作業中...",
     "textTruncated": "ドキュメントのテキストが長いため、最初の{{n}}文字を使用して生成します",
+    "documentSplitIntoCourses": "ドキュメントが長いため、全体をカバーする{{n}}件のコースを順に作成します",
     "imageTruncated": "{{total}}枚の画像が見つかりましたが、上限の{{max}}枚を超えています。超過分はテキスト説明のみ使用されます",
     "agentGeneration": "教室の役割を生成中",
     "agentGenerationDesc": "コース内容に基づいて役割を生成しています...",

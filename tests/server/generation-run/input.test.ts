@@ -73,6 +73,28 @@ describe('run input', () => {
     expect(parseRunInput({ requirement: 'x', releaseMaterials: 'yes' }).ok).toBe(false);
   });
 
+  it('keeps a document part only within its count, for a run with materials', () => {
+    const base = {
+      requirement: 'Teach fractions',
+      materialIds: ['mat_00000000000000000000000000'],
+    };
+    const parsed = parseRunInput({ ...base, documentPart: { index: 1, count: 3 } });
+    expect(parsed.ok && parsed.value.documentPart).toEqual({ index: 1, count: 3 });
+    for (const documentPart of [
+      { index: 3, count: 3 },
+      { index: -1, count: 3 },
+      { index: 0, count: 1 },
+      { index: 0, count: 21 },
+      { index: 0.5, count: 3 },
+      'part',
+    ]) {
+      expect(parseRunInput({ ...base, documentPart }).ok).toBe(false);
+    }
+    expect(
+      parseRunInput({ requirement: 'Teach fractions', documentPart: { index: 0, count: 2 } }).ok,
+    ).toBe(false);
+  });
+
   it('reads an empty preset selection as the default presets (resolved by the run)', () => {
     expect(
       parseRunInput({ requirement: 'x', agents: { mode: 'preset', agentIds: [] } }),

@@ -612,6 +612,12 @@ export async function createGenerationRun(
     ]);
     return storedRun(row.rows[0]!);
   });
+  reportGenerationRunStarted(run);
+  return run;
+}
+
+/** Tell the host's hooks a run started (once its create committed). */
+export function reportGenerationRunStarted(run: StoredRun): void {
   reportGenerationRunEvent(
     {
       type: 'started',
@@ -621,7 +627,37 @@ export async function createGenerationRun(
     },
     () => currentOwnerOf(run.ownerId),
   );
-  return run;
+}
+
+/**
+ * Create, on the open transaction of a run completing its course, the run of
+ * the next part of its materials: the same owner, attributes and input but
+ * the part. Not counted against the owner's limits: it replaces the run that
+ * completes, one part at a time. Report it with
+ * {@link reportGenerationRunStarted} once the transaction commits.
+ */
+export async function createDocumentPartRunIn(
+  tx: Queryable,
+  previous: Pick<StoredRun, 'ownerId' | 'hostAttributes'>,
+  input: GenerationRunInput,
+): Promise<StoredRun> {
+  const id = generateRunId();
+  await tx.query(
+    `INSERT INTO generation_runs (id, owner_id, input, state, host_attributes)
+     VALUES ($1, $2, $3::jsonb, 'preparing', $4::jsonb)`,
+    [
+      id,
+      previous.ownerId,
+      encodeJson(input, 'run input'),
+      previous.hostAttributes ? encodeJson(previous.hostAttributes, 'run attributes') : null,
+    ],
+  );
+  await insertEvents(tx, id, [{ type: 'state', data: { state: 'preparing', step: null } }]);
+  await notifyOwner(tx, previous.ownerId);
+  const row = await tx.query<RunRow>(`SELECT ${RUN_COLUMNS} FROM generation_runs WHERE id = $1`, [
+    id,
+  ]);
+  return storedRun(row.rows[0]!);
 }
 
 /**

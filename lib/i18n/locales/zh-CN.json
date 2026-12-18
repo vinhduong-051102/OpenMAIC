@@ -1194,6 +1194,7 @@
     "classroomReady": "你的个性化AI学习环境已成功生成。",
     "aiWorking": "AI智能体工作中...",
     "textTruncated": "文档文本较长，已截取前 {{n}} 字符用于生成",
+    "documentSplitIntoCourses": "文档较长：将依次生成 {{n}} 个课程以覆盖全部内容",
     "imageTruncated": "文档含 {{total}} 张图片，超出上限 {{max}} 张，多余图片将仅以文字描述传递",
     "agentGeneration": "生成课堂角色",
     "agentGenerationDesc": "正在根据课程内容生成角色...",

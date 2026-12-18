@@ -804,6 +804,55 @@ describe.skipIf(!contractUrl)('generation runs on PostgreSQL', () => {
     });
   });
 
+  it('makes a course of each part of materials too long for one, one part after the other', async () => {
+    const parts: Array<unknown> = [];
+    const { services, calls } = fakeServices({
+      research: async () => null,
+      analyzeMaterials: async (_owner, _ids, _ctx, part) => {
+        parts.push(part);
+        return {
+          text: `material part ${(part?.index ?? 0) + 1}`,
+          images: [],
+          documentPart: { index: part?.index ?? 0, count: 2 },
+        };
+      },
+    });
+    const first = await start(runInput({ outlineReview: 'auto', materialIds: ['mat-1'] }));
+    expect(await drive(first.id, services)).toBe('completed');
+    const runsOf = async () =>
+      (
+        await pool.query<{ id: string; input: GenerationRunInput; state: string }>(
+          `SELECT id, input, state FROM generation_runs WHERE owner_id = $1 AND id <> $2
+              AND created_at >= (SELECT created_at FROM generation_runs WHERE id = $2)
+            ORDER BY created_at`,
+          [OWNER, first.id],
+        )
+      ).rows.filter((row) => row.input.materialIds.includes('mat-1'));
+    const [second, ...more] = await runsOf();
+    expect(more).toEqual([]);
+    expect(second).toMatchObject({
+      state: 'preparing',
+      input: { requirement: 'Teach photosynthesis', documentPart: { index: 1, count: 2 } },
+    });
+    expect(await drive(second!.id, services)).toBe('completed');
+    // The last part starts no further run.
+    expect(await runsOf()).toHaveLength(1);
+    expect(parts).toEqual([undefined, { index: 1, count: 2 }]);
+    const requirements = (calls.outline as Array<{ requirements: { requirement: string } }>).map(
+      (input) => input.requirements.requirement,
+    );
+    expect(requirements[0]).toContain('part 1 of 2');
+    expect(requirements[1]).toContain('part 2 of 2');
+    const names = await Promise.all(
+      [first.id, second!.id].map(async (id) => {
+        const stageId = (await readGenerationRun(id, OWNER))!.stageId!;
+        return (await documentStore(OWNER).loadDocument(stageId))!.stage.name;
+      }),
+    );
+    expect(names[0]).toMatch(/ \(1\/2\)$/);
+    expect(names[1]).toMatch(/ \(2\/2\)$/);
+  });
+
   it('releases the materials uploaded for a run when it completes or ends, not while it waits', async () => {
     const { ensureOwnerMaterialSchema, registerOwnerMaterial, finalizeOwnerMaterial } =
       await import('@/lib/persistence/owner-materials');

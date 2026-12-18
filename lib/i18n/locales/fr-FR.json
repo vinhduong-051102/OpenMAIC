@@ -1194,6 +1194,7 @@
     "classroomReady": "Votre environnement d’apprentissage IA personnalisé a été généré avec succès.",
     "aiWorking": "Les agents IA travaillent…",
     "textTruncated": "Le texte du document est long, les {{n}} premiers caractères seront utilisés pour la génération",
+    "documentSplitIntoCourses": "Le document est long : {{n}} cours consécutifs seront créés pour le couvrir entièrement",
     "imageTruncated": "{{total}} images trouvées, au-delà de la limite de {{max}} images. Les images excédentaires seront réduites à une description textuelle",
     "agentGeneration": "Génération des rôles de la classe",
     "agentGenerationDesc": "Création des rôles à partir du contenu du cours…",

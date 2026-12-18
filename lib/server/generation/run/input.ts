@@ -6,6 +6,7 @@
 import { capBodyStream } from '@/lib/server/capped-stream';
 import { normalizeSceneOutlines } from '@/lib/server/generation/outline-schema';
 import { MAX_CLASSROOM_MATERIALS } from '@/lib/server/classroom-materials';
+import { MAX_DOCUMENT_PARTS } from '@/lib/document/split';
 import { isMaterialId } from '@/lib/server/materials/material-id';
 import type { SceneOutline } from '@/lib/types/generation';
 
@@ -171,6 +172,29 @@ export function parseRunInput(raw: unknown): Parsed<GenerationRunInput> {
   const releaseMaterials = optionalBoolean(body.releaseMaterials, 'releaseMaterials');
   if (!releaseMaterials.ok) return releaseMaterials;
 
+  let documentPart: GenerationRunInput['documentPart'];
+  if (body.documentPart !== undefined) {
+    const value = record(body.documentPart);
+    const index = value?.index;
+    const count = value?.count;
+    if (
+      !value ||
+      !Number.isInteger(index) ||
+      !Number.isInteger(count) ||
+      (count as number) < 2 ||
+      (count as number) > MAX_DOCUMENT_PARTS ||
+      (index as number) < 0 ||
+      (index as number) >= (count as number) ||
+      materialIds.length === 0
+    ) {
+      return {
+        ok: false,
+        message: `documentPart must be { index, count } with 0 <= index < count, 2 <= count <= ${MAX_DOCUMENT_PARTS}, and materials to split`,
+      };
+    }
+    documentPart = { index: index as number, count: count as number };
+  }
+
   const outlineReview = body.outlineReview ?? 'wait';
   if (outlineReview !== 'wait' && outlineReview !== 'countdown' && outlineReview !== 'auto') {
     return { ok: false, message: 'outlineReview must be "wait", "countdown" or "auto"' };
@@ -213,6 +237,7 @@ export function parseRunInput(raw: unknown): Parsed<GenerationRunInput> {
       outlineReview,
       ...(voice ? { voice } : {}),
       ...(releaseMaterials.value && materialIds.length > 0 ? { releaseMaterials: true } : {}),
+      ...(documentPart ? { documentPart } : {}),
     },
   };
 }

@@ -54,6 +54,7 @@ import {
 } from '@/lib/document/bundle';
 import {
   combinedTruncation,
+  materialCourseCount,
   type CourseMaterialEntry,
   type CourseMaterialMessage,
 } from '@/lib/generation-run-client/use-course-materials';
@@ -231,6 +232,13 @@ export function GenerationToolbar({
     () => combinedTruncation([...courseMaterials].sort((a, b) => a.order - b.order)),
     [courseMaterials],
   );
+  // Materials too long for one course make a course of each part, in turn.
+  const courseCount = useMemo(
+    () => materialCourseCount([...courseMaterials].sort((a, b) => a.order - b.order)),
+    [courseMaterials],
+  );
+  const split = courseCount > 1;
+  const combinedNotices = combined ? truncationNotices(t, combined, split) : [];
 
   // ─── Pill button helper ─────────────────────────────
   const pillCls =
@@ -400,14 +408,23 @@ export function GenerationToolbar({
                       key={file.id}
                       material={file}
                       locked={materialsLocked}
+                      split={split}
                       onRemove={() => onCourseMaterialRemove(file.id)}
                       onRetry={() => onCourseMaterialRetry?.(file.id)}
                     />
                   ))}
               </div>
-              {combined && (
+              {split && (
+                <p
+                  className="text-[10px] text-violet-600 dark:text-violet-400"
+                  data-testid="course-material-split-notice"
+                >
+                  {t('generation.documentSplitIntoCourses', { n: courseCount })}
+                </p>
+              )}
+              {combinedNotices.length > 0 && (
                 <div className="space-y-0.5" data-testid="course-material-combined-truncation">
-                  {truncationNotices(t, combined).map((notice) => (
+                  {combinedNotices.map((notice) => (
                     <p key={notice} className="text-[10px] text-amber-600 dark:text-amber-400">
                       {notice}
                     </p>
@@ -511,13 +528,17 @@ export function GenerationToolbar({
   );
 }
 
-/** The notices of what generation leaves out of a material (or of all of them together). */
+/**
+ * The notices of what generation leaves out of a material (or of all of them
+ * together). Text split into several courses is not left out: no text notice.
+ */
 function truncationNotices(
   t: Translate,
   truncated: { textChars?: number; images?: { total: number; max: number } },
+  split = false,
 ): string[] {
   return [
-    ...(truncated.textChars !== undefined
+    ...(truncated.textChars !== undefined && !split
       ? [t('generation.textTruncated', { n: truncated.textChars })]
       : []),
     ...(truncated.images
@@ -568,11 +589,14 @@ function materialSizeText(bytes: number): string {
 export function CourseMaterialChip({
   material,
   locked,
+  split = false,
   onRemove,
   onRetry,
 }: {
   material: CourseMaterialEntry;
   locked: boolean;
+  /** The materials are split into several courses: their text is not cut short. */
+  split?: boolean;
   onRemove: () => void;
   onRetry: () => void;
 }) {
@@ -583,7 +607,7 @@ export function CourseMaterialChip({
   const failureText = failed ? materialMessageText(t, material.failure) : '';
   const notices =
     material.status === 'ready' && material.extraction?.truncated
-      ? truncationNotices(t, material.extraction.truncated)
+      ? truncationNotices(t, material.extraction.truncated, split)
       : [];
   const iconButton = cn(
     'size-6 shrink-0 rounded-md inline-flex items-center justify-center text-muted-foreground/70 transition-colors',

@@ -14,7 +14,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { nanoid } from 'nanoid';
 
-import { buildDocumentBundle } from '@/lib/document/bundle';
+import { buildDocumentBundle, type ParsedDocumentPart } from '@/lib/document/bundle';
+import { documentPartCount } from '@/lib/document/split';
 import {
   courseMaterialFingerprint,
   dedupeCourseMaterialFiles,
@@ -115,6 +116,37 @@ function fromServer(entry: CourseMaterialEntry, view: OwnerMaterialView): Course
   };
 }
 
+/** The ready materials as the run bundles them, by their lengths only (the text stays on the server). */
+function lengthOnlyParts(ready: readonly CourseMaterialEntry[]): ParsedDocumentPart[] {
+  return ready.map((entry, order) => ({
+    source: {
+      id: entry.id,
+      name: entry.name,
+      size: entry.size,
+      ...(entry.mime ? { mimeType: entry.mime } : {}),
+      order,
+    },
+    text: '',
+    rawTextLength: entry.extraction!.textChars ?? 0,
+    ...(entry.extraction!.pageCount !== undefined
+      ? { pageCount: entry.extraction!.pageCount }
+      : {}),
+    images: [],
+  }));
+}
+
+/**
+ * How many courses the ready materials make, in the order given: more than
+ * one when their text is too long for one course (the run then makes a course
+ * of each part in turn); 1 when it fits.
+ */
+export function materialCourseCount(entries: readonly CourseMaterialEntry[]): number {
+  const ready = entries.filter((entry) => entry.status === 'ready' && entry.extraction);
+  if (ready.length === 0) return 1;
+  const bundle = buildDocumentBundle(lengthOnlyParts(ready));
+  return documentPartCount(bundle.totalRawTextLength, bundle.textContentBudget);
+}
+
 /**
  * What the ready materials leave out together, in the order given, when it is
  * more than any one of them leaves out alone: the bundle the run builds, from
@@ -125,24 +157,8 @@ export function combinedTruncation(
 ): MaterialExtractionView['truncated'] | null {
   const ready = entries.filter((entry) => entry.status === 'ready' && entry.extraction);
   if (ready.length < 2) return null;
-  const bundle = buildDocumentBundle(
-    ready.map((entry, order) => ({
-      source: {
-        id: entry.id,
-        name: entry.name,
-        size: entry.size,
-        ...(entry.mime ? { mimeType: entry.mime } : {}),
-        order,
-      },
-      // Only the lengths count: the text itself stays on the server.
-      text: '',
-      rawTextLength: entry.extraction!.textChars ?? 0,
-      ...(entry.extraction!.pageCount !== undefined
-        ? { pageCount: entry.extraction!.pageCount }
-        : {}),
-      images: [],
-    })),
-  );
+  // Only the lengths count: the text itself stays on the server.
+  const bundle = buildDocumentBundle(lengthOnlyParts(ready));
   const imageTotal = ready.reduce((sum, entry) => sum + (entry.extraction!.imageCount ?? 0), 0);
   const truncated = {
     ...(bundle.totalRawTextLength > bundle.textContentBudget &&

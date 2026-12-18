@@ -1194,6 +1194,7 @@
     "classroomReady": "Dein Kurs ist fertig.",
     "aiWorking": "KI-Agenten arbeiten…",
     "textTruncated": "Der Text des Dokuments ist zu lang. Für die Generierung werden nur die ersten {{n}} Zeichen verwendet.",
+    "documentSplitIntoCourses": "Das Dokument ist lang: Es werden nacheinander {{n}} Kurse erstellt, die es vollständig abdecken.",
     "imageTruncated": "{{total}} Bilder gefunden; das Limit liegt bei {{max}}. Für die übrigen Bilder werden nur Textbeschreibungen verwendet.",
     "agentGeneration": "Kursrollen werden erstellt",
     "agentGenerationDesc": "Rollen werden anhand der Kursinhalte erstellt…",

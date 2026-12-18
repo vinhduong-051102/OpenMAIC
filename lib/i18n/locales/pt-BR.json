@@ -1194,6 +1194,7 @@
     "classroomReady": "Seu ambiente de aprendizagem com IA foi gerado com sucesso.",
     "aiWorking": "Agentes de IA Trabalhando...",
     "textTruncated": "O texto do documento é longo; usando os primeiros {{n}} caracteres",
+    "documentSplitIntoCourses": "O documento é longo: {{n}} cursos consecutivos serão criados para cobri-lo por completo",
     "imageTruncated": "{{total}} imagens encontradas, excedendo o limite de {{max}}. As imagens excedentes usarão apenas descrições em texto",
     "agentGeneration": "Gerando os Papéis da Sala",
     "agentGenerationDesc": "Gerando papéis com base no conteúdo do curso...",

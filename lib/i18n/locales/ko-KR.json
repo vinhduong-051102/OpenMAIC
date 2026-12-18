@@ -1194,6 +1194,7 @@
     "classroomReady": "맞춤형 AI 학습 환경이 성공적으로 생성되었습니다.",
     "aiWorking": "AI 에이전트 작동 중...",
     "textTruncated": "문서 텍스트가 길어 처음 {{n}}자만 사용하여 생성합니다",
+    "documentSplitIntoCourses": "문서가 길어 전체를 다루도록 {{n}}개의 강의를 차례로 생성합니다",
     "imageTruncated": "{{total}}개의 이미지가 발견되었으나 {{max}}개 제한을 초과했습니다. 초과 이미지는 텍스트 설명으로 대체됩니다",
     "agentGeneration": "교실 역할 생성 중",
     "agentGenerationDesc": "강좌 내용을 바탕으로 역할을 생성하고 있어요...",
