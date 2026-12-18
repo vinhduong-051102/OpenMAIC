@@ -22,6 +22,7 @@ import type { Queryable } from '@openmaic/storage/document/pg';
 import { encodeJson } from '@openmaic/storage/pg-json';
 import type { ConnectableQueryable } from '@openmaic/storage/server/reference';
 
+import type { ParsedDocumentPart } from '@/lib/document/bundle';
 import { ensureGenerationRunSchema } from '@/lib/persistence/generation-runs';
 import { startOwnerMaterialExtractions } from '@/lib/persistence/owner-materials';
 import { withSchemaBootstrapLock } from '@/lib/persistence/schema-bootstrap-lock';
@@ -627,6 +628,65 @@ export function reportGenerationRunStarted(run: StoredRun): void {
     },
     () => currentOwnerOf(run.ownerId),
   );
+}
+
+/**
+ * Save the split plan of materials too long for one course: each part's
+ * materials (text and images), as the first run read and split them. Keyed by
+ * that run's id, so a step run again replaces its plan instead of adding one.
+ */
+export async function saveDocumentPlan(
+  planId: string,
+  ownerId: string,
+  parts: ReadonlyArray<ReadonlyArray<ParsedDocumentPart>>,
+): Promise<void> {
+  const { withTransaction } = await provider();
+  await withTransaction(async (tx) => {
+    await tx.query('DELETE FROM generation_document_plans WHERE id = $1', [planId]);
+    await tx.query(
+      'INSERT INTO generation_document_plans (id, owner_id, part_count) VALUES ($1, $2, $3)',
+      [planId, ownerId, parts.length],
+    );
+    for (const [index, part] of parts.entries()) {
+      await tx.query(
+        `INSERT INTO generation_document_plan_parts (plan_id, part_index, content)
+         VALUES ($1, $2, $3::jsonb)`,
+        [planId, index, encodeJson(part, 'document plan part')],
+      );
+    }
+  });
+}
+
+/**
+ * Part `index` of the owner's split plan `planId`, as it was saved; null when
+ * the plan is gone (its chain ended) or is not the owner's.
+ */
+export async function readDocumentPlanPart(
+  planId: string,
+  ownerId: string,
+  index: number,
+): Promise<{ parts: ParsedDocumentPart[]; count: number } | null> {
+  const { pool } = await provider();
+  const result = await pool.query<{ content: ParsedDocumentPart[]; part_count: number }>(
+    `SELECT p.content, d.part_count
+       FROM generation_document_plans d
+       JOIN generation_document_plan_parts p ON p.plan_id = d.id
+      WHERE d.id = $1 AND p.part_index = $3 AND d.${OWNED_BY('$2')}`,
+    [planId, ownerId, index],
+  );
+  const row = result.rows[0];
+  return row ? { parts: row.content, count: Number(row.part_count) } : null;
+}
+
+/** Forget a split plan (its last part completed, or its chain ended). */
+export async function deleteDocumentPlanIn(tx: Queryable, planId: string): Promise<void> {
+  await tx.query('DELETE FROM generation_document_plans WHERE id = $1', [planId]);
+}
+
+/** {@link deleteDocumentPlanIn}, on its own. */
+export async function deleteDocumentPlan(planId: string): Promise<void> {
+  const { pool } = await provider();
+  await deleteDocumentPlanIn(pool as unknown as Queryable, planId);
 }
 
 /**

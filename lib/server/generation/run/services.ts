@@ -91,6 +91,7 @@ import { resolveWebSearchConnection } from '@/lib/server/web-search-config';
 import { STEP_DEADLINES_MS } from './deadline';
 import { ownerAssetExists } from './media';
 import type { RunNarrationTarget } from './narration-voice';
+import { readDocumentPlanPart, saveDocumentPlan } from './store';
 
 export interface NarrateClipInput {
   target: RunNarrationTarget;
@@ -182,15 +183,16 @@ export interface RunStepServices {
   materialsReady(ownerId: string, materialIds: string[]): Promise<boolean>;
   /**
    * Extract and bundle the owner's materials: the outline's source text and
-   * the images. Materials too long for one course are split into parts: the
-   * bundle is of part `part.index` of `part.count` (the first part when no
-   * part is given; the count then follows from their length).
+   * the images. Materials too long for one course are read and split once,
+   * by the first part's run, into a plan saved as `plan.planId`: its bundle
+   * is of the first part. A later part's run (`plan.part`) reads its part of
+   * that plan, and not the materials.
    */
   analyzeMaterials(
     ownerId: string,
     materialIds: string[],
     ctx: StepContext,
-    part?: DocumentPart,
+    plan?: { planId?: string; part?: DocumentPart },
   ): Promise<AnalyzedMaterials>;
   /** Research the requirement; null when the webSearch slot resolves to nothing. */
   research(
@@ -355,6 +357,45 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     signal?.addEventListener('abort', onAbort, { once: true });
   });
 
+/** The bundle one course is made of (all its materials, or one part of them). */
+function analyzedBundle(
+  parts: ParsedDocumentPart[],
+  documentPart: DocumentPart | undefined,
+  ctx: StepContext,
+): AnalyzedMaterials {
+  const bundle = buildDocumentBundle(parts);
+  const truncated: MaterialTruncation = bundleTruncation(bundle);
+  return {
+    ...(Object.keys(truncated).length > 0 ? { truncated } : {}),
+    ...(documentPart ? { documentPart } : {}),
+    text: bundle.text,
+    // An image whose bytes cannot be read is left out, never failing the step.
+    images: bundle.images.flatMap(({ src, ...image }) => {
+      let decoded;
+      try {
+        if (!src.startsWith('data:')) throw new Error('no inline bytes');
+        decoded = decodeDataUrl(src, MAX_EXTRACT_DOCUMENT_FILE_SIZE_BYTES);
+      } catch (error) {
+        ctx.log.warn(
+          `Material image ${image.id} is not readable; left out`,
+          error instanceof Error ? error.message : error,
+        );
+        return [];
+      }
+      return [
+        {
+          ...image,
+          bytes: decoded.bytes,
+          mimeType:
+            decoded.mimeType && decoded.mimeType.startsWith('image/')
+              ? decoded.mimeType
+              : 'image/png',
+        },
+      ];
+    }),
+  };
+}
+
 export const defaultRunStepServices: RunStepServices = {
   async materialKinds(ownerId, materialIds) {
     const { pool } = await getServerPersistenceProvider(process.env.DATABASE_URL ?? '');
@@ -379,7 +420,18 @@ export const defaultRunStepServices: RunStepServices = {
     );
   },
 
-  async analyzeMaterials(ownerId, materialIds, ctx, part) {
+  async analyzeMaterials(ownerId, materialIds, ctx, plan) {
+    // A later part of materials too long for one course: its part of the
+    // plan the first part's run saved, never the materials read again.
+    if (plan?.part) {
+      const saved = await readDocumentPlanPart(plan.part.planId, ownerId, plan.part.index);
+      if (!saved) {
+        throw new Error(
+          `The split plan ${plan.part.planId} of these materials is gone; part ${plan.part.index + 1} cannot be made`,
+        );
+      }
+      return analyzedBundle(saved.parts, { ...plan.part, count: saved.count }, ctx);
+    }
     // Extracted in the background since their upload (lib/server/materials/
     // extraction.ts): the step waits for what is still extracting, and reads
     // the stored results.
@@ -433,44 +485,19 @@ export const defaultRunStepServices: RunStepServices = {
     } finally {
       clearTimeout(linkedImagesTimer);
     }
-    // Too long for one course: this run's part of them, of the count the
-    // first part decided (the same materials split the same way each time).
-    const count = part?.count ?? documentPartCountOf(parts);
+    // Too long for one course: read and split once, here; the plan is saved
+    // for the runs of the later parts. The count is the parts the split made.
+    const count = documentPartCountOf(parts);
     const segments = count > 1 ? splitDocumentParts(parts, count) : [parts];
-    const index = Math.min(part?.index ?? 0, segments.length - 1);
-    const documentPart: DocumentPart | undefined =
-      segments.length > 1 ? { index, count: segments.length } : undefined;
-    const bundle = buildDocumentBundle(segments[index]!);
-    const truncated: MaterialTruncation = bundleTruncation(bundle);
-    return {
-      ...(Object.keys(truncated).length > 0 ? { truncated } : {}),
-      ...(documentPart ? { documentPart } : {}),
-      text: bundle.text,
-      // An image whose bytes cannot be read is left out, never failing the step.
-      images: bundle.images.flatMap(({ src, ...image }) => {
-        let decoded;
-        try {
-          if (!src.startsWith('data:')) throw new Error('no inline bytes');
-          decoded = decodeDataUrl(src, MAX_EXTRACT_DOCUMENT_FILE_SIZE_BYTES);
-        } catch (error) {
-          ctx.log.warn(
-            `Material image ${image.id} is not readable; left out`,
-            error instanceof Error ? error.message : error,
-          );
-          return [];
-        }
-        return [
-          {
-            ...image,
-            bytes: decoded.bytes,
-            mimeType:
-              decoded.mimeType && decoded.mimeType.startsWith('image/')
-                ? decoded.mimeType
-                : 'image/png',
-          },
-        ];
-      }),
-    };
+    if (segments.length > 1 && plan?.planId) {
+      await saveDocumentPlan(plan.planId, ownerId, segments);
+      return analyzedBundle(
+        segments[0]!,
+        { planId: plan.planId, index: 0, count: segments.length },
+        ctx,
+      );
+    }
+    return analyzedBundle(parts, undefined, ctx);
   },
 
   async research(ownerId, input, ctx) {

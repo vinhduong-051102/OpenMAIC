@@ -36,6 +36,13 @@
  * `authorizeStart` hook attached to the run when it admitted it
  * (`lib/server/generation-run-hooks`), handed back to the host's hooks on
  * every execution of the run. Null for a run started without them.
+ *
+ * Version 6 adds the split plans of materials too long for one course:
+ * `generation_document_plans` (one per first run, keyed by its id) and
+ * `generation_document_plan_parts`, each part's text and images as the first
+ * run read and split them once. The runs of the later parts read their part
+ * from here, never the materials again. A plan is deleted when its last part
+ * completes or a run of it ends.
  */
 import type { Queryable } from '@openmaic/storage/document/pg';
 import { applySchemaMigrations, type SchemaMigrationSet } from '@openmaic/storage/pg-migrations';
@@ -123,6 +130,22 @@ CREATE INDEX IF NOT EXISTS generation_runs_outline_auto_confirm_idx
 const HOST_ATTRIBUTES = `
 ALTER TABLE generation_runs ADD COLUMN IF NOT EXISTS host_attributes JSONB`;
 
+// Materials too long for one course, read and split once by the first run.
+const DOCUMENT_PLANS = `
+CREATE TABLE IF NOT EXISTS generation_document_plans (
+  id         TEXT PRIMARY KEY,
+  owner_id   TEXT NOT NULL,
+  part_count INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS generation_document_plan_parts (
+  plan_id    TEXT NOT NULL REFERENCES generation_document_plans(id) ON DELETE CASCADE,
+  part_index INTEGER NOT NULL,
+  content    JSONB NOT NULL,
+  PRIMARY KEY (plan_id, part_index)
+)`;
+
 export const GENERATION_RUN_MIGRATIONS: SchemaMigrationSet = {
   store: 'generation-runs',
   migrations: [
@@ -131,6 +154,7 @@ export const GENERATION_RUN_MIGRATIONS: SchemaMigrationSet = {
     { version: 3, name: 'run_report', up: RUN_REPORT },
     { version: 4, name: 'outline_auto_confirm', up: OUTLINE_AUTO_CONFIRM },
     { version: 5, name: 'host_attributes', up: HOST_ATTRIBUTES },
+    { version: 6, name: 'document_plans', up: DOCUMENT_PLANS },
   ],
 };
 

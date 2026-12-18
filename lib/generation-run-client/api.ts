@@ -215,6 +215,8 @@ export interface MaterialExtractionView {
   errorCode?: string;
   reasonCode?: import('@/lib/types/material-extraction-failure').MaterialExtractionReasonCode;
   textChars?: number;
+  /** Words of the text (absent from older extractions). */
+  textWords?: number;
   pageCount?: number;
   imageCount?: number;
   /** Images found that could not be stored, left out of `imageCount`. */

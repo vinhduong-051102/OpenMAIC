@@ -29,6 +29,13 @@ import * as providerResultFetch from '@/lib/server/provider-result-fetch';
 import { decodeDataUrl } from '@/lib/server/provider-result-fetch';
 import { extractMinerUResult } from '@/lib/pdf/mineru-parser';
 import { defaultRunStepServices } from '@/lib/server/generation/run/services';
+import {
+  deleteDocumentPlan,
+  readDocumentPlanPart,
+  resetGenerationRunSchemaForTests,
+} from '@/lib/server/generation/run/store';
+import { MAX_PDF_CONTENT_CHARS, MAX_WORDS_PER_COURSE } from '@/lib/constants/generation';
+import { countWords, documentPartCountOf, splitDocumentParts } from '@/lib/document/split';
 import { STEP_DEADLINES_MS } from '@/lib/server/generation/run/deadline';
 import { StepRefusal } from '@/lib/server/generation/steps/context';
 import {
@@ -274,6 +281,147 @@ describe.skipIf(!contractUrl)('material extraction at upload on PostgreSQL', () 
     expect(truncated?.textChars).toBeGreaterThan(0);
     expect(truncated?.textChars).toBeLessThan(80_000);
     expect(truncated?.images).toEqual({ total: 25, max: 20 });
+  });
+
+  describe('materials too long for one course', () => {
+    const ctx = { log: console as never };
+    const tables = async () =>
+      (
+        await pool.query<{ name: string }>(
+          `SELECT table_name AS name FROM information_schema.tables WHERE table_schema = $1`,
+          [TEST_SCHEMA],
+        )
+      ).rows.map((row) => row.name);
+    let tablesBefore: string[] = [];
+
+    beforeAll(async () => {
+      tablesBefore = await tables();
+    });
+
+    // The split plans live with the runs' tables, provisioned on first use:
+    // dropped again, for the tests that make their own.
+    afterAll(async () => {
+      for (const name of await tables()) {
+        if (!tablesBefore.includes(name) && name !== 'openmaic_schema_migrations') {
+          await pool.query(`DROP TABLE IF EXISTS "${name}" CASCADE`);
+        }
+      }
+      await pool
+        .query(`DELETE FROM openmaic_schema_migrations WHERE store = 'generation-runs'`)
+        .catch(() => undefined);
+      resetGenerationRunSchemaForTests();
+    });
+
+    it('reads and splits them once by their words: later parts read the saved plan, not the materials', async () => {
+      // Within one course's characters, but past the most words of one.
+      const words = MAX_WORDS_PER_COURSE * 2 + 1000;
+      const text = Array.from(
+        { length: 15 },
+        (_, i) => `# Phần ${i + 1}\n${'từ '.repeat(words / 15)}\n\n`,
+      ).join('');
+      expect(text.length).toBeLessThan(MAX_PDF_CONTENT_CHARS);
+      const material = await upload('long.txt');
+      await runNextOwnerMaterialExtraction(
+        'worker-a',
+        deps(async () => parsed(text)),
+      );
+      expect((await read(material.id)).extraction).toMatchObject({
+        status: 'ready',
+        textWords: countWords(text),
+      });
+
+      const planId = `plan_${crypto.randomUUID().replace(/-/g, '')}`;
+      const first = await defaultRunStepServices.analyzeMaterials(OWNER, [material.id], ctx, {
+        planId,
+      });
+      expect(first.documentPart).toEqual({ planId, index: 0, count: 3 });
+      expect(first.text).toContain('# Phần 1');
+      expect(analyzed).toEqual(['long.txt']);
+
+      // The material changes (here: is gone) between the parts: the later
+      // parts are of the plan, as read the once.
+      await pool.query('TRUNCATE owner_material');
+      bytes = new MemoryByteStore();
+      setMaterialByteStoreForTests(bytes);
+      const later = [];
+      for (const index of [1, 2]) {
+        const part = await defaultRunStepServices.analyzeMaterials(OWNER, [material.id], ctx, {
+          part: { planId, index, count: 3 },
+        });
+        expect(part.documentPart).toEqual({ planId, index, count: 3 });
+        later.push(part.text);
+      }
+      expect(analyzed).toEqual(['long.txt']);
+      expect(later[0]).not.toContain('# Phần 1\n');
+      expect(later[1]).toContain('# Phần 15');
+      // Each part has at most the most words, as the whole read once.
+      const bodies = [first.text, ...later];
+      for (const body of bodies) {
+        expect(countWords(body)).toBeLessThanOrEqual(MAX_WORDS_PER_COURSE + 200);
+      }
+
+      // Not another owner's plan.
+      await expect(
+        defaultRunStepServices.analyzeMaterials(OTHER, [material.id], ctx, {
+          part: { planId, index: 1, count: 3 },
+        }),
+      ).rejects.toThrow(/split plan/);
+      // Nor one forgotten.
+      await deleteDocumentPlan(planId);
+      await expect(
+        defaultRunStepServices.analyzeMaterials(OWNER, [material.id], ctx, {
+          part: { planId, index: 2, count: 3 },
+        }),
+      ).rejects.toThrow(/split plan/);
+    });
+
+    it('counts the parts the split made, not those it aimed at', async () => {
+      // Few words in many characters: the character budget asks for 3 parts,
+      // but the cuts land on the 2 words, making 2.
+      const text = `alpha${' '.repeat(MAX_PDF_CONTENT_CHARS * 2)}omega`;
+      const parts = [
+        {
+          source: { id: 'm', name: 'm.txt', size: 1, order: 0 },
+          text,
+          rawTextLength: text.length,
+          images: [],
+        },
+      ];
+      expect(documentPartCountOf(parts)).toBe(3);
+      expect(splitDocumentParts(parts, 3)).toHaveLength(2);
+
+      const material = await upload('sparse.txt');
+      await runNextOwnerMaterialExtraction(
+        'worker-a',
+        deps(async () => parsed(text)),
+      );
+      const planId = `plan_${crypto.randomUUID().replace(/-/g, '')}`;
+      const first = await defaultRunStepServices.analyzeMaterials(OWNER, [material.id], ctx, {
+        planId,
+      });
+      expect(first.documentPart).toEqual({ planId, index: 0, count: 2 });
+      // A part's run told another count reads the plan's.
+      const last = await defaultRunStepServices.analyzeMaterials(OWNER, [material.id], ctx, {
+        part: { planId, index: 1, count: 3 },
+      });
+      expect(last.documentPart).toEqual({ planId, index: 1, count: 2 });
+      expect(last.text).toContain('omega');
+      await deleteDocumentPlan(planId);
+    });
+
+    it('makes one course of materials that fit one, saving no plan', async () => {
+      const material = await upload('short.txt');
+      await runNextOwnerMaterialExtraction(
+        'worker-a',
+        deps(async () => parsed('a short text')),
+      );
+      const planId = `plan_${crypto.randomUUID().replace(/-/g, '')}`;
+      const one = await defaultRunStepServices.analyzeMaterials(OWNER, [material.id], ctx, {
+        planId,
+      });
+      expect(one.documentPart).toBeUndefined();
+      expect(await readDocumentPlanPart(planId, OWNER, 0)).toBeNull();
+    });
   });
 
   it('leaves a deferred upload idle, and starts it on demand', async () => {

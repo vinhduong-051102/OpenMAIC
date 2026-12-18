@@ -102,11 +102,12 @@ export interface GenerationRunInput {
   releaseMaterials?: boolean;
   /**
    * The part of materials too long for one course this run makes a course of
-   * (zero-based `index` of `count`). Set by the server on the run it starts
-   * for the next part when one completes; absent on a first run, which makes
-   * the first part when its materials need more than one course.
+   * (zero-based `index` of `count`), read from the split plan `planId` that
+   * the first part's run saved (its run id). Set by the server on the run it
+   * starts for the next part when one completes; absent on a first run, which
+   * makes the first part when its materials need more than one course.
    */
-  documentPart?: { index: number; count: number };
+  documentPart?: { planId: string; index: number; count: number };
 }
 
 /** The outline a run generated, as last confirmed or edited. */

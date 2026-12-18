@@ -116,6 +116,8 @@ function fromServer(entry: CourseMaterialEntry, view: OwnerMaterialView): Course
   };
 }
 
+const ESTIMATED_CHARS_PER_WORD = 6;
+
 /** The ready materials as the run bundles them, by their lengths only (the text stays on the server). */
 function lengthOnlyParts(ready: readonly CourseMaterialEntry[]): ParsedDocumentPart[] {
   return ready.map((entry, order) => ({
@@ -144,7 +146,16 @@ export function materialCourseCount(entries: readonly CourseMaterialEntry[]): nu
   const ready = entries.filter((entry) => entry.status === 'ready' && entry.extraction);
   if (ready.length === 0) return 1;
   const bundle = buildDocumentBundle(lengthOnlyParts(ready));
-  return documentPartCount(bundle.totalRawTextLength, bundle.textContentBudget);
+  // Extractions stored before their words were counted: estimated from
+  // their length (about 6 characters a word, space included).
+  const words = ready.reduce(
+    (sum, entry) =>
+      sum +
+      (entry.extraction!.textWords ??
+        Math.ceil((entry.extraction!.textChars ?? 0) / ESTIMATED_CHARS_PER_WORD)),
+    0,
+  );
+  return documentPartCount({ words, chars: bundle.totalRawTextLength }, bundle.textContentBudget);
 }
 
 /**

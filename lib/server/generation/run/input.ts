@@ -177,8 +177,11 @@ export function parseRunInput(raw: unknown): Parsed<GenerationRunInput> {
     const value = record(body.documentPart);
     const index = value?.index;
     const count = value?.count;
+    const planId = value?.planId;
     if (
       !value ||
+      typeof planId !== 'string' ||
+      !/^[A-Za-z0-9_-]{1,64}$/.test(planId) ||
       !Number.isInteger(index) ||
       !Number.isInteger(count) ||
       (count as number) < 2 ||
@@ -189,10 +192,10 @@ export function parseRunInput(raw: unknown): Parsed<GenerationRunInput> {
     ) {
       return {
         ok: false,
-        message: `documentPart must be { index, count } with 0 <= index < count, 2 <= count <= ${MAX_DOCUMENT_PARTS}, and materials to split`,
+        message: `documentPart must be { planId, index, count } with 0 <= index < count, 2 <= count <= ${MAX_DOCUMENT_PARTS}, and materials to split`,
       };
     }
-    documentPart = { index: index as number, count: count as number };
+    documentPart = { planId, index: index as number, count: count as number };
   }
 
   const outlineReview = body.outlineReview ?? 'wait';

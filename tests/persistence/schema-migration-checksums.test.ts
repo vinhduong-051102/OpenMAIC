@@ -250,6 +250,13 @@ const SHIPPED: readonly (readonly [
     '73994d78d22a31a3b7c62f9ecb147a20bd70ffa17ab036f7bd6a75df682d9827',
   ],
   [
+    'generation-runs',
+    6,
+    'document_plans',
+    true,
+    '4f8d37cc5a26d4b199db390e5c58c1a09fbedb5ec61c8384c22e9a8c8e4e91ba',
+  ],
+  [
     'sandbox-environments',
     1,
     'baseline',

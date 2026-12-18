@@ -99,6 +99,11 @@ export interface OwnerMaterialExtraction {
   retryable?: boolean;
   /** The extracted text's length, in characters. */
   textChars?: number;
+  /**
+   * The extracted text's words (runs of non-whitespace, see `countWords`).
+   * Absent from extractions stored before it was recorded.
+   */
+  textWords?: number;
   pageCount?: number;
   imageCount?: number;
   /** Images the extractor found that could not be stored (left out of `imageCount`). */

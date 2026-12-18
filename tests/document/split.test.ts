@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { buildDocumentBundle, type ParsedDocumentPart } from '@/lib/document/bundle';
 import {
+  countWords,
   documentPartCount,
   documentPartCountOf,
   MAX_DOCUMENT_PARTS,
   splitDocumentParts,
 } from '@/lib/document/split';
-import { MAX_PDF_CONTENT_CHARS } from '@/lib/constants/generation';
+import { MAX_PDF_CONTENT_CHARS, MAX_WORDS_PER_COURSE } from '@/lib/constants/generation';
 
 function part(
   order: number,
@@ -35,21 +36,52 @@ function sections(count: number, size: number): string {
   }).join('');
 }
 
+describe('countWords', () => {
+  it('counts runs of non-whitespace (split on \\s+)', () => {
+    expect(countWords('')).toBe(0);
+    expect(countWords('   \n\t ')).toBe(0);
+    expect(countWords('one two  three\nfour\tfive')).toBe(5);
+    expect(countWords('  leading and trailing  ')).toBe(3);
+    // Vietnamese: each syllable counts as one word.
+    expect(countWords('Học sinh học bài.')).toBe(4);
+    // Punctuation stays with its word.
+    expect(countWords('Hello, world! (x = 1)')).toBe(5);
+  });
+});
+
 describe('documentPartCount', () => {
-  it('makes one course of a text within the budget', () => {
-    expect(documentPartCount(0, 1000)).toBe(1);
-    expect(documentPartCount(1000, 1000)).toBe(1);
+  const chars = { words: 0, chars: 0 };
+
+  it('makes one course of a text within the most words and the budget', () => {
+    expect(documentPartCount(chars, 1000)).toBe(1);
+    expect(documentPartCount({ words: 100, chars: 1000 }, 1000, 100)).toBe(1);
   });
 
-  it('makes enough courses that each part fits with headroom', () => {
-    expect(documentPartCount(1001, 1000)).toBe(2);
-    expect(documentPartCount(1700, 1000)).toBe(2);
-    expect(documentPartCount(1701, 1000)).toBe(3);
-    expect(documentPartCount(10_000_000, 1000)).toBe(MAX_DOCUMENT_PARTS);
+  it('makes enough courses of at most the most words each, with headroom', () => {
+    expect(documentPartCount({ words: 101, chars: 0 }, 1000, 100)).toBe(2);
+    expect(documentPartCount({ words: 170, chars: 0 }, 1000, 100)).toBe(2);
+    expect(documentPartCount({ words: 171, chars: 0 }, 1000, 100)).toBe(3);
+    expect(documentPartCount({ words: MAX_WORDS_PER_COURSE, chars: 0 }, 1000_000)).toBe(1);
+    expect(documentPartCount({ words: MAX_WORDS_PER_COURSE + 1, chars: 0 }, 1000_000)).toBe(2);
   });
 
-  it('counts the materials by the bundle one course builds of them', () => {
+  it('makes more courses when the parts would not fit the character budget', () => {
+    expect(documentPartCount({ words: 10, chars: 1001 }, 1000, 100)).toBe(2);
+    expect(documentPartCount({ words: 10, chars: 1701 }, 1000, 100)).toBe(3);
+  });
+
+  it('makes at most MAX_DOCUMENT_PARTS courses', () => {
+    expect(documentPartCount({ words: 10_000_000, chars: 0 }, 1000)).toBe(MAX_DOCUMENT_PARTS);
+    expect(documentPartCount({ words: 0, chars: 10_000_000 }, 1000)).toBe(MAX_DOCUMENT_PARTS);
+  });
+
+  it('counts the materials by their words and the bundle one course builds of them', () => {
     expect(documentPartCountOf([part(0, 'short')])).toBe(1);
+    // Within the character budget, but over the most words: split by words.
+    const words = 'từ '.repeat(MAX_WORDS_PER_COURSE + 1);
+    expect(words.length).toBeLessThan(MAX_PDF_CONTENT_CHARS);
+    expect(documentPartCountOf([part(0, words)])).toBe(2);
+    // One long run of characters: split by the character budget.
     expect(documentPartCountOf([part(0, 'x'.repeat(MAX_PDF_CONTENT_CHARS * 2))])).toBe(3);
   });
 });
@@ -95,6 +127,35 @@ describe('splitDocumentParts', () => {
     expect(segments).toHaveLength(2);
     expect(segments[0]![0]!.images.map((i) => i.id)).toEqual(['img_1', 'img_3']);
     expect(segments[1]![0]!.images.map((i) => i.id)).toEqual(['img_2']);
+  });
+
+  it('cuts at about as many words each, not as many characters', () => {
+    // Long words first, short ones after: equal characters would put the cut
+    // far from the middle word.
+    const text = `${'longword '.repeat(1000)}\n\n${'a '.repeat(1000)}`;
+    const segments = splitDocumentParts([part(0, text)], 2);
+    expect(segments).toHaveLength(2);
+    const words = segments.map((segment) => countWords(segment[0]!.text));
+    expect(words[0]! + words[1]!).toBe(2000);
+    expect(Math.abs(words[0]! - words[1]!)).toBeLessThanOrEqual(200);
+  });
+
+  it('keeps every part within the most words, give or take a boundary snap', () => {
+    const text = sections(60, 3000);
+    const parts = [part(0, text)];
+    const count = documentPartCountOf(parts);
+    expect(count).toBeGreaterThan(1);
+    for (const segment of splitDocumentParts(parts, count)) {
+      const words = segment.reduce((sum, p) => sum + countWords(p.text), 0);
+      expect(words).toBeLessThanOrEqual(MAX_WORDS_PER_COURSE);
+    }
+  });
+
+  it('makes fewer parts than aimed at when no word is left for one, never cutting a word', () => {
+    const text = `alpha${' '.repeat(100_000)}omega`;
+    const segments = splitDocumentParts([part(0, text)], 3);
+    expect(segments).toHaveLength(2);
+    expect(segments.map((segment) => segment[0]!.text.trim())).toEqual(['alpha', 'omega']);
   });
 
   it('returns the materials whole for one part', () => {

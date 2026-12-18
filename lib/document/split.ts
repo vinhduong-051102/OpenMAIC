@@ -1,7 +1,14 @@
 /**
- * Split materials too long for one course into consecutive parts, each within
- * one course's text budget, so a run per part covers the whole material.
+ * Split materials too long for one course into consecutive parts of at most
+ * {@link MAX_WORDS_PER_COURSE} words (and within one course's character
+ * budget), so a course per part covers the whole material.
+ *
+ * A word is a run of non-whitespace characters: the text is split on `\s+`.
+ * Vietnamese writes each syllable apart, so a syllable counts as one word
+ * (a two-syllable word such as "học sinh" counts as two).
  */
+import { MAX_WORDS_PER_COURSE } from '@/lib/constants/generation';
+
 import { buildDocumentBundle, type ParsedDocumentImage, type ParsedDocumentPart } from './bundle';
 
 /** At most this many courses are made of one start; past it the parts are cut short again. */
@@ -11,17 +18,48 @@ export const DOCUMENT_PART_FILL_RATIO = 0.85;
 /** How far (as a share of a part's size) a cut may move to land on a boundary. */
 const SNAP_WINDOW_RATIO = 0.1;
 
-/** A run's part of a material too long for one course: zero-based index of count. */
+/**
+ * A run's part of materials too long for one course: zero-based `index` of
+ * `count`, read from the split plan `planId` the first part's run saved.
+ */
 export interface DocumentPart {
+  planId: string;
   index: number;
   count: number;
 }
 
-/** The courses a text of `totalChars` makes at `textBudget` characters each (1: it fits). */
-export function documentPartCount(totalChars: number, textBudget: number): number {
-  if (totalChars <= textBudget || textBudget <= 0) return 1;
-  const perPart = Math.max(1, Math.floor(textBudget * DOCUMENT_PART_FILL_RATIO));
-  return Math.min(MAX_DOCUMENT_PARTS, Math.max(2, Math.ceil(totalChars / perPart)));
+/** The words of a text: its runs of non-whitespace characters (split on `\s+`). */
+export function countWords(text: string): number {
+  let words = 0;
+  for (const _ of text.matchAll(/\S+/g)) words += 1;
+  return words;
+}
+
+/**
+ * The parts a `total` (of words, or of characters) makes at most `max` each
+ * (1: it fits one). Split, each part is aimed at {@link DOCUMENT_PART_FILL_RATIO}
+ * of `max`: headroom for a cut moved to a nearby boundary.
+ */
+function partsOf(total: number, max: number): number {
+  if (max <= 0 || total <= max) return 1;
+  return Math.ceil(total / Math.max(1, Math.floor(max * DOCUMENT_PART_FILL_RATIO)));
+}
+
+/**
+ * The courses a text of `words` words and `chars` characters makes (1: it
+ * fits one): enough for at most {@link MAX_WORDS_PER_COURSE} words each, and
+ * more when the parts would not fit `textBudget` characters (text of very
+ * long words); at most {@link MAX_DOCUMENT_PARTS}.
+ */
+export function documentPartCount(
+  { words, chars }: { words: number; chars: number },
+  textBudget: number,
+  maxWords = MAX_WORDS_PER_COURSE,
+): number {
+  return Math.min(
+    MAX_DOCUMENT_PARTS,
+    Math.max(partsOf(words, maxWords), partsOf(chars, textBudget)),
+  );
 }
 
 /** Boundaries to cut at, best first: a heading, a blank line, a line, a sentence, a space. */
@@ -53,7 +91,7 @@ function mentions(text: string, imageId: string): boolean {
 
 /**
  * The materials (in bundle order) cut into `count` consecutive parts of about
- * equal length, each cut moved to a nearby heading, paragraph, line or
+ * as many words each, each cut moved to a nearby heading, paragraph, line or
  * sentence. A material's images go with the part whose text names them; those
  * its text never names go with the first part of that material.
  */
@@ -70,13 +108,25 @@ export function splitDocumentParts(
     offset += part.text.length;
   }
   const total = offset;
+  // Where each word starts, across the materials: the cuts aim at a word count.
+  const wordStarts: number[] = [];
+  ordered.forEach((part, index) => {
+    for (const match of part.text.matchAll(/\S+/g)) wordStarts.push(starts[index]! + match.index!);
+  });
+  const targetAt = (k: number): number =>
+    wordStarts.length > 0
+      ? wordStarts[Math.min(wordStarts.length - 1, Math.round((k * wordStarts.length) / count))]!
+      : Math.round((k * total) / count);
 
   // Global cut offsets, strictly increasing within (0, total).
   const cuts: number[] = [];
   const window = Math.max(1, Math.floor((total / count) * SNAP_WINDOW_RATIO));
   for (let k = 1; k < count; k += 1) {
-    const target = Math.round((k * total) / count);
+    const target = targetAt(k);
     const previous = cuts.length > 0 ? cuts[cuts.length - 1]! : 0;
+    // No word left between the last cut and this one (few words, many
+    // characters): no cut, and one part fewer than aimed at.
+    if (target <= previous) continue;
     // A material's start near the target is the best boundary of all.
     const documentStart = starts.find(
       (start) => start > previous && Math.abs(start - target) <= window,
@@ -139,8 +189,9 @@ export function splitDocumentParts(
   return segments;
 }
 
-/** The courses the materials make (1: they fit one), by the bundle one course would build of them. */
+/** The courses the materials make (1: they fit one): their words, and the budget of one course's bundle. */
 export function documentPartCountOf(parts: readonly ParsedDocumentPart[]): number {
   const bundle = buildDocumentBundle([...parts]);
-  return documentPartCount(bundle.totalRawTextLength, bundle.textContentBudget);
+  const words = parts.reduce((sum, part) => sum + countWords(part.text), 0);
+  return documentPartCount({ words, chars: bundle.totalRawTextLength }, bundle.textContentBudget);
 }

@@ -73,25 +73,34 @@ describe('run input', () => {
     expect(parseRunInput({ requirement: 'x', releaseMaterials: 'yes' }).ok).toBe(false);
   });
 
-  it('keeps a document part only within its count, for a run with materials', () => {
+  it('keeps a document part only within its count and of a split plan, for a run with materials', () => {
     const base = {
       requirement: 'Teach fractions',
       materialIds: ['mat_00000000000000000000000000'],
     };
-    const parsed = parseRunInput({ ...base, documentPart: { index: 1, count: 3 } });
-    expect(parsed.ok && parsed.value.documentPart).toEqual({ index: 1, count: 3 });
+    const planId = 'run_abc-123';
+    const parsed = parseRunInput({ ...base, documentPart: { planId, index: 1, count: 3 } });
+    expect(parsed.ok && parsed.value.documentPart).toEqual({ planId, index: 1, count: 3 });
     for (const documentPart of [
-      { index: 3, count: 3 },
-      { index: -1, count: 3 },
-      { index: 0, count: 1 },
-      { index: 0, count: 21 },
-      { index: 0.5, count: 3 },
+      { planId, index: 3, count: 3 },
+      { planId, index: -1, count: 3 },
+      { planId, index: 0, count: 1 },
+      { planId, index: 0, count: 21 },
+      { planId, index: 0.5, count: 3 },
+      { index: 1, count: 3 },
+      { planId: '', index: 1, count: 3 },
+      { planId: 'bad id', index: 1, count: 3 },
+      { planId: 'x'.repeat(65), index: 1, count: 3 },
+      { planId: 7, index: 1, count: 3 },
       'part',
     ]) {
       expect(parseRunInput({ ...base, documentPart }).ok).toBe(false);
     }
     expect(
-      parseRunInput({ requirement: 'Teach fractions', documentPart: { index: 0, count: 2 } }).ok,
+      parseRunInput({
+        requirement: 'Teach fractions',
+        documentPart: { planId, index: 0, count: 2 },
+      }).ok,
     ).toBe(false);
   });
 

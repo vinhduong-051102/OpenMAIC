@@ -29,6 +29,7 @@ import { randomUUID } from 'node:crypto';
 import { buildDocumentBundle, type ParsedDocumentImage } from '@/lib/document/bundle';
 import { MAX_REMOTE_IMAGE_BATCH_BYTES } from '@/lib/server/bounded-download';
 import { normalizeDocumentMimeType } from '@/lib/document/mime';
+import { countWords } from '@/lib/document/split';
 import { MAX_VISION_IMAGES } from '@/lib/constants/generation';
 import { createLogger } from '@/lib/logger';
 import {
@@ -497,6 +498,7 @@ export async function extractOwnerMaterial(
   return {
     status: 'ready',
     textChars: result.text.length,
+    textWords: countWords(result.text),
     ...(result.pageCount !== undefined ? { pageCount: result.pageCount } : {}),
     imageCount: result.images.length,
     ...(imagesSkipped > 0 ? { imagesSkipped, imagesRetryable } : {}),

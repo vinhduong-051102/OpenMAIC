@@ -133,6 +133,8 @@ import {
   commitGenerationRun,
   commitGenerationRunIn,
   createDocumentPartRunIn,
+  deleteDocumentPlan,
+  deleteDocumentPlanIn,
   currentOwnerOf,
   fenceGenerationRunWriteIn,
   hasMediaWorkIn,
@@ -635,7 +637,9 @@ async function executeClaimedRun(
         // for an extraction tells the preview what it waits on (the kind of
         // material it names); one whose materials are all ready reads their
         // results and shows no analysis.
-        if (!(await services.materialsReady(owner, input.materialIds))) {
+        // A later part of long materials reads the split plan saved by the
+        // first part's run, never the materials (nor waits on them).
+        if (!input.documentPart && !(await services.materialsReady(owner, input.materialIds))) {
           const kinds = await services.materialKinds(owner, input.materialIds);
           await commit({ events: [{ type: 'material_kinds', data: { kinds } }] });
         }
@@ -646,7 +650,9 @@ async function executeClaimedRun(
           owner,
           input.materialIds,
           { log, signal },
-          input.documentPart,
+          // The first part's run reads and splits the materials once, saving
+          // the plan under its own id for the runs of the later parts.
+          input.documentPart ? { part: input.documentPart } : { planId: run.id },
         );
         const part = analyzed.documentPart ? { documentPart: analyzed.documentPart } : {};
         // What the outline will not see in full, as the preview warns about it.
@@ -1734,11 +1740,14 @@ async function executeClaimedRun(
         });
         // Long materials: the next part's course is started as this one
         // completes, in the same commit (so exactly once).
+        // The last part's course drops the plan, of no use any more.
         if (part && part.index + 1 < part.count) {
           nextPart = await createDocumentPartRunIn(tx, committed, {
             ...input,
-            documentPart: { index: part.index + 1, count: part.count },
+            documentPart: { planId: part.planId, index: part.index + 1, count: part.count },
           });
+        } else if (part) {
+          await deleteDocumentPlanIn(tx, part.planId);
         }
       },
     });
@@ -1761,6 +1770,13 @@ async function executeClaimedRun(
         { type: 'state', data: { state: 'ended', step: null } },
       ],
     });
+    // An ended run starts no next part: its split plan is of no use any more.
+    const part = documentPart();
+    if (part) {
+      await deleteDocumentPlan(part.planId).catch((error: unknown) =>
+        log.warn(`run ${run.id}: split plan ${part.planId} not deleted`, error),
+      );
+    }
   };
 
   /**

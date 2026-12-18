@@ -53,12 +53,14 @@ import {
   holdGenerationRunOutline,
   keepGenerationRunAssetsAlive,
   listActiveGenerationRuns,
+  readDocumentPlanPart,
   readGenerationRun,
   readGenerationRunEvents,
   readGenerationRunSteps,
   resetGenerationRunSchemaForTests,
   retryGenerationRun,
   RunCommandConflictError,
+  saveDocumentPlan,
   type ClaimedRun,
 } from '@/lib/server/generation/run/store';
 import type { GenerationRunInput } from '@/lib/server/generation/run/types';
@@ -805,15 +807,33 @@ describe.skipIf(!contractUrl)('generation runs on PostgreSQL', () => {
   });
 
   it('makes a course of each part of materials too long for one, one part after the other', async () => {
-    const parts: Array<unknown> = [];
+    const plans: Array<unknown> = [];
+    const readied: string[][] = [];
+    const material = (text: string) => ({
+      source: { id: 'mat-1', name: 'long.pdf', size: 1, order: 0 },
+      text,
+      rawTextLength: text.length,
+      images: [],
+    });
     const { services, calls } = fakeServices({
       research: async () => null,
-      analyzeMaterials: async (_owner, _ids, _ctx, part) => {
-        parts.push(part);
+      materialsReady: async (_owner, ids) => {
+        readied.push(ids);
+        return true;
+      },
+      analyzeMaterials: async (owner, ids, ctx, plan) => {
+        plans.push(plan);
+        // A later part: the real step, reading the saved plan only.
+        if (plan?.part) return defaultRunStepServices.analyzeMaterials(owner, ids, ctx, plan);
+        // The first: read and split once, the plan saved under its run id.
+        await saveDocumentPlan(plan!.planId!, owner, [
+          [material('material part 1')],
+          [material('material part 2')],
+        ]);
         return {
-          text: `material part ${(part?.index ?? 0) + 1}`,
+          text: 'material part 1',
           images: [],
-          documentPart: { index: part?.index ?? 0, count: 2 },
+          documentPart: { planId: plan!.planId!, index: 0, count: 2 },
         };
       },
     });
@@ -832,17 +852,31 @@ describe.skipIf(!contractUrl)('generation runs on PostgreSQL', () => {
     expect(more).toEqual([]);
     expect(second).toMatchObject({
       state: 'preparing',
-      input: { requirement: 'Teach photosynthesis', documentPart: { index: 1, count: 2 } },
+      input: {
+        requirement: 'Teach photosynthesis',
+        documentPart: { planId: first.id, index: 1, count: 2 },
+      },
     });
+    expect(await readDocumentPlanPart(first.id, OWNER, 1)).not.toBeNull();
     expect(await drive(second!.id, services)).toBe('completed');
-    // The last part starts no further run.
+    // The last part starts no further run, and drops the plan.
     expect(await runsOf()).toHaveLength(1);
-    expect(parts).toEqual([undefined, { index: 1, count: 2 }]);
+    expect(await readDocumentPlanPart(first.id, OWNER, 0)).toBeNull();
+    expect(plans).toEqual([
+      { planId: first.id },
+      { part: { planId: first.id, index: 1, count: 2 } },
+    ]);
+    // Only the first part's run looked at the materials.
+    expect(readied).toEqual([['mat-1']]);
     const requirements = (calls.outline as Array<{ requirements: { requirement: string } }>).map(
       (input) => input.requirements.requirement,
     );
     expect(requirements[0]).toContain('part 1 of 2');
     expect(requirements[1]).toContain('part 2 of 2');
+    const outlineTexts = (calls.outline as Array<{ pdfText?: string }>).map((input) =>
+      JSON.stringify(input),
+    );
+    expect(outlineTexts[1]).toContain('material part 2');
     const names = await Promise.all(
       [first.id, second!.id].map(async (id) => {
         const stageId = (await readGenerationRun(id, OWNER))!.stageId!;
