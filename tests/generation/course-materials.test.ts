@@ -36,9 +36,12 @@ vi.mock('@/lib/generation-run-client/api', async (importOriginal) => ({
 
 import { CourseMaterialChip } from '@/components/generation/generation-toolbar';
 import { RunApiError, type MaterialPolicy } from '@/lib/generation-run-client/api';
+import { MAX_WORDS_PER_COURSE } from '@/lib/constants/generation';
 import {
   combinedTruncation,
+  materialCoursePlan,
   policyRefusal,
+  splitConfirmationFor,
   useCourseMaterials,
   type CourseMaterialEntry,
   type CourseMaterials,
@@ -188,6 +191,44 @@ describe('what the materials leave out together', () => {
     expect(together?.textChars).toBeGreaterThan(0);
     expect(together?.textChars).toBeLessThan(60_000);
     expect(together?.images).toEqual({ total: 24, max: 20 });
+  });
+});
+
+describe('asking before one material becomes several courses', () => {
+  const words = (id: string, textWords: number, order = 0) =>
+    entry({
+      id,
+      order,
+      name: `${id}.pdf`,
+      extraction: { status: 'ready', textChars: textWords * 6, textWords, imageCount: 0 },
+    });
+
+  it('does not ask when there is nothing ready or it fits one course', () => {
+    expect(splitConfirmationFor([])).toBeNull();
+    expect(splitConfirmationFor([entry()])).toBeNull();
+    expect(splitConfirmationFor([words('a', 500)])).toBeNull();
+    expect(splitConfirmationFor([words('a', MAX_WORDS_PER_COURSE)])).toBeNull();
+  });
+
+  it('asks with the course count once the words need two or more courses', () => {
+    const two = splitConfirmationFor([words('a', MAX_WORDS_PER_COURSE + 1)]);
+    expect(two?.courses).toBe(2);
+    expect(two?.words).toBe(MAX_WORDS_PER_COURSE + 1);
+    expect(two?.wordsPerCourse).toBe(Math.ceil((MAX_WORDS_PER_COURSE + 1) / 2));
+
+    const together = splitConfirmationFor([
+      words('a', MAX_WORDS_PER_COURSE, 0),
+      words('b', MAX_WORDS_PER_COURSE + 10, 1),
+    ]);
+    expect(together?.courses).toBeGreaterThanOrEqual(2);
+  });
+
+  it('estimates words from characters for older extractions', () => {
+    const old = entry({
+      extraction: { status: 'ready', textChars: (MAX_WORDS_PER_COURSE * 2 + 1) * 6, imageCount: 0 },
+    });
+    expect(materialCoursePlan([old]).words).toBe(MAX_WORDS_PER_COURSE * 2 + 1);
+    expect(splitConfirmationFor([old])?.courses).toBe(3);
   });
 });
 

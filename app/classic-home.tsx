@@ -73,9 +73,20 @@ import {
   startDefinitelyRefused,
 } from '@/lib/generation-run-client/start';
 import {
+  splitConfirmationFor,
   useCourseMaterials,
   type CourseMaterialMessage,
 } from '@/lib/generation-run-client/use-course-materials';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { useCourseMaterialCapabilities } from '@/lib/generation-run-client/use-course-material-capabilities';
 import { useOwnerRuns } from '@/lib/generation-run-client/use-owner-runs';
 import {
@@ -244,6 +255,10 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
   // the switch that disables the toolbar's add/remove/Retry affordances, so
   // the run is always started from a set that cannot change under it.
   const [preparingGenerate, setPreparingGenerate] = useState(false);
+  // Materials split into several courses: what Generate asks to confirm first.
+  const [splitConfirm, setSplitConfirm] = useState<ReturnType<typeof splitConfirmationFor> | null>(
+    null,
+  );
   const [classrooms, setClassrooms] = useState<StageListItem[]>([]);
   // First-slide thumbnails load lazily, per card near the viewport: the list
   // renders as soon as /api/stages answers, never behind every course's
@@ -651,6 +666,20 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
     }
   };
 
+  /**
+   * Generate, asking first when the materials make two courses or more (the
+   * later ones generated in turn, in the background); at once otherwise.
+   */
+  const requestGenerate = () => {
+    if (preparingGenerate) return;
+    const plan = form.requirement.trim() ? splitConfirmationFor(courseMaterials.materials) : null;
+    if (plan) {
+      setSplitConfirm(plan);
+      return;
+    }
+    void handleGenerate();
+  };
+
   const formatDate = (timestamp: number) => {
     const date = new Date(timestamp);
     const now = new Date();
@@ -669,7 +698,7 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault();
-      if (canGenerate && !preparingGenerate) handleGenerate();
+      if (canGenerate && !preparingGenerate) requestGenerate();
     }
   };
 
@@ -834,6 +863,41 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
           </button>
         </div>
       </div>
+      <AlertDialog
+        open={splitConfirm !== null}
+        onOpenChange={(open) => {
+          if (!open) setSplitConfirm(null);
+        }}
+      >
+        <AlertDialogContent data-testid="home-split-confirm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('generation.documentSplitConfirmTitle', { n: splitConfirm?.courses ?? 0 })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('generation.documentSplitConfirmDescription', {
+                n: splitConfirm?.courses ?? 0,
+                words: (splitConfirm?.words ?? 0).toLocaleString(locale),
+                perCourse: (splitConfirm?.wordsPerCourse ?? 0).toLocaleString(locale),
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="home-split-confirm-cancel">
+              {t('common.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              data-testid="home-split-confirm-accept"
+              onClick={() => {
+                setSplitConfirm(null);
+                void handleGenerate();
+              }}
+            >
+              {t('generation.documentSplitConfirmAction', { n: splitConfirm?.courses ?? 0 })}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <SettingsDialog
         open={settingsOpen}
         onOpenChange={(open) => {
@@ -988,7 +1052,7 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
                 data-testid="home-generate"
                 aria-label={t('toolbar.enterClassroom')}
                 hidden={mobile && !form.requirement.trim() && !preparingGenerate}
-                onClick={handleGenerate}
+                onClick={requestGenerate}
                 disabled={!canGenerate || preparingGenerate}
                 className={cn(
                   'home-send shrink-0 h-8 rounded-lg flex items-center justify-center gap-1.5 transition-all px-3',

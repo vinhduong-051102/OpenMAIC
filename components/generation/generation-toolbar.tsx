@@ -54,7 +54,7 @@ import {
 } from '@/lib/document/bundle';
 import {
   combinedTruncation,
-  materialCourseCount,
+  materialCoursePlan,
   type CourseMaterialEntry,
   type CourseMaterialMessage,
 } from '@/lib/generation-run-client/use-course-materials';
@@ -233,10 +233,11 @@ export function GenerationToolbar({
     [courseMaterials],
   );
   // Materials too long for one course make a course of each part, in turn.
-  const courseCount = useMemo(
-    () => materialCourseCount([...courseMaterials].sort((a, b) => a.order - b.order)),
+  const coursePlan = useMemo(
+    () => materialCoursePlan([...courseMaterials].sort((a, b) => a.order - b.order)),
     [courseMaterials],
   );
+  const courseCount = coursePlan.courses;
   const split = courseCount > 1;
   const combinedNotices = combined ? truncationNotices(t, combined, split) : [];
 
@@ -269,6 +270,15 @@ export function GenerationToolbar({
               ? courseMaterials[0].name
               : t('toolbar.courseMaterialsSelected', { n: courseMaterials.length })}
         </span>
+        {/* Seen without opening the list: the materials make several courses. */}
+        {split && (
+          <span
+            className="shrink-0 rounded-full bg-violet-600 px-1.5 py-px text-[10px] font-semibold text-white dark:bg-violet-500"
+            data-testid="course-material-split-badge"
+          >
+            {t('generation.documentSplitBadge', { n: courseCount })}
+          </span>
+        )}
       </button>
     ) : (
       <button
@@ -416,10 +426,14 @@ export function GenerationToolbar({
               </div>
               {split && (
                 <p
-                  className="text-[10px] text-violet-600 dark:text-violet-400"
+                  className="rounded-md border border-violet-200 bg-violet-50 px-2 py-1.5 text-xs font-medium text-violet-700 dark:border-violet-700/50 dark:bg-violet-900/30 dark:text-violet-300"
                   data-testid="course-material-split-notice"
                 >
-                  {t('generation.documentSplitIntoCourses', { n: courseCount })}
+                  {t('generation.documentSplitIntoCourses', {
+                    n: courseCount,
+                    words: coursePlan.words.toLocaleString(locale),
+                    perCourse: coursePlan.wordsPerCourse.toLocaleString(locale),
+                  })}
                 </p>
               )}
               {combinedNotices.length > 0 && (

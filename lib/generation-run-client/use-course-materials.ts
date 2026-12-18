@@ -138,13 +138,20 @@ function lengthOnlyParts(ready: readonly CourseMaterialEntry[]): ParsedDocumentP
 }
 
 /**
- * How many courses the ready materials make, in the order given: more than
- * one when their text is too long for one course (the run then makes a course
- * of each part in turn); 1 when it fits.
+ * How the ready materials, in the order given, are split into courses:
+ * `courses` (1 when they fit one; more when their text is too long for one,
+ * the run then making a course of each part in turn), and their `words` (as
+ * the extractions counted them, or estimated for older ones). The server
+ * splits by the same rule; the count it makes may still differ slightly.
  */
-export function materialCourseCount(entries: readonly CourseMaterialEntry[]): number {
+export function materialCoursePlan(entries: readonly CourseMaterialEntry[]): {
+  courses: number;
+  words: number;
+  /** About how many words each course gets. */
+  wordsPerCourse: number;
+} {
   const ready = entries.filter((entry) => entry.status === 'ready' && entry.extraction);
-  if (ready.length === 0) return 1;
+  if (ready.length === 0) return { courses: 1, words: 0, wordsPerCourse: 0 };
   const bundle = buildDocumentBundle(lengthOnlyParts(ready));
   // Extractions stored before their words were counted: estimated from
   // their length (about 6 characters a word, space included).
@@ -155,7 +162,28 @@ export function materialCourseCount(entries: readonly CourseMaterialEntry[]): nu
         Math.ceil((entry.extraction!.textChars ?? 0) / ESTIMATED_CHARS_PER_WORD)),
     0,
   );
-  return documentPartCount({ words, chars: bundle.totalRawTextLength }, bundle.textContentBudget);
+  const courses = documentPartCount(
+    { words, chars: bundle.totalRawTextLength },
+    bundle.textContentBudget,
+  );
+  return { courses, words, wordsPerCourse: Math.ceil(words / courses) };
+}
+
+/** How many courses the ready materials make (see {@link materialCoursePlan}). */
+export function materialCourseCount(entries: readonly CourseMaterialEntry[]): number {
+  return materialCoursePlan(entries).courses;
+}
+
+/**
+ * What Generate asks the user to confirm first: the materials' course plan
+ * when they make two courses or more; null when they fit one course, which
+ * starts at once, as before.
+ */
+export function splitConfirmationFor(
+  entries: readonly CourseMaterialEntry[],
+): ReturnType<typeof materialCoursePlan> | null {
+  const plan = materialCoursePlan([...entries].sort((a, b) => a.order - b.order));
+  return plan.courses >= 2 ? plan : null;
 }
 
 /**
