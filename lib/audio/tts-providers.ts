@@ -229,11 +229,23 @@ export class TTSInvalidResponseError extends Error {
  * wedging the session.
  */
 const DEFAULT_TTS_REQUEST_TIMEOUT_MS = 30_000;
+/**
+ * Without an override, long text earns more time: a local engine on CPU
+ * synthesizes slower than real time, so a long clip needs more than the
+ * default. Short text keeps the default; the bound stays finite.
+ */
+const TTS_REQUEST_TIMEOUT_MS_PER_CHAR = 250;
+const MAX_TTS_REQUEST_TIMEOUT_MS = 180_000;
 
-function ttsRequestTimeoutMs(): number {
+/** The time one TTS request for `text` gets, in milliseconds. */
+export function ttsRequestTimeoutMs(text = ''): number {
   const raw = process.env.TTS_REQUEST_TIMEOUT_MS?.trim();
   const parsed = raw ? Number(raw) : NaN;
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_TTS_REQUEST_TIMEOUT_MS;
+  if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  return Math.min(
+    MAX_TTS_REQUEST_TIMEOUT_MS,
+    Math.max(DEFAULT_TTS_REQUEST_TIMEOUT_MS, text.length * TTS_REQUEST_TIMEOUT_MS_PER_CHAR),
+  );
 }
 
 /**
@@ -252,8 +264,8 @@ export class TTSRequestTimeoutError extends Error {
 }
 
 /** Combine the caller's cancel signal with the per-request timeout. */
-function ttsRequestSignal(callerSignal?: AbortSignal): AbortSignal {
-  const timeout = AbortSignal.timeout(ttsRequestTimeoutMs());
+function ttsRequestSignal(timeoutMs: number, callerSignal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs);
   return callerSignal ? AbortSignal.any([callerSignal, timeout]) : timeout;
 }
 
@@ -322,7 +334,8 @@ export async function generateTTS(
     throw new Error(`API key required for TTS provider: ${config.providerId}`);
   }
 
-  const signal = ttsRequestSignal(config.signal);
+  const timeoutMs = ttsRequestTimeoutMs(text);
+  const signal = ttsRequestSignal(timeoutMs, config.signal);
   try {
     switch (config.providerId) {
       case 'openai-tts':
@@ -375,7 +388,7 @@ export async function generateTTS(
     if (isTimeoutSignal(signal)) {
       throw new TTSRequestTimeoutError(
         config.providerId,
-        `TTS request timed out after ${ttsRequestTimeoutMs()}ms (provider ${config.providerId}) — the provider did not respond. Do not retry with the same input without splitting long narration text or increasing TTS_REQUEST_TIMEOUT_MS.`,
+        `TTS request timed out after ${timeoutMs}ms (provider ${config.providerId}) — the provider did not respond. Do not retry with the same input without splitting long narration text or increasing TTS_REQUEST_TIMEOUT_MS.`,
       );
     }
     throw error;

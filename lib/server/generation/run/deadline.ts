@@ -4,6 +4,8 @@
  * timeout failed the browser's request, as a retryable failure.
  */
 
+import { ttsRequestTimeoutMs } from '@/lib/audio/tts-providers';
+
 /** Per call, in milliseconds. */
 export const STEP_DEADLINES_MS = {
   /**
@@ -18,9 +20,16 @@ export const STEP_DEADLINES_MS = {
   agentProfiles: 120_000,
   /** Per attempt. */
   sceneActions: 60_000,
-  /** Per clip attempt (POST /api/generate/tts). */
-  narrationClip: 30_000,
 } as const;
+
+/**
+ * Per narration clip attempt (POST /api/generate/tts): the same bound as the
+ * clip's TTS request, so a long clip from a slow local engine is not cut off
+ * by the step before the provider call itself gives up.
+ */
+export function narrationClipDeadlineMs(text: string): number {
+  return ttsRequestTimeoutMs(text);
+}
 
 /** A step ran out of its budget. A gateway timeout to the retries: retried. */
 export class StepTimeoutError extends Error {

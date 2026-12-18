@@ -123,7 +123,7 @@ import {
   withRouteRetry,
   type RouteRetryOptions,
 } from './retry';
-import { STEP_DEADLINES_MS, withDeadline } from './deadline';
+import { narrationClipDeadlineMs, STEP_DEADLINES_MS, withDeadline } from './deadline';
 import { generationRunConfig } from './config';
 import { runFailureCode, type RunFailureCode } from './failure-code';
 import { reportCommittedRunEvents } from './hook-events';
@@ -1033,7 +1033,7 @@ async function executeClaimedRun(
       try {
         return await withRouteRetry(
           () =>
-            withDeadline(stepId, STEP_DEADLINES_MS.narrationClip, signal, (callSignal) =>
+            withDeadline(stepId, narrationClipDeadlineMs(action.text), signal, (callSignal) =>
               services.narrateClip(
                 owner,
                 {

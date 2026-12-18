@@ -2,7 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { isAbortError } from '@openmaic/generation';
 
-import { StepTimeoutError, withDeadline } from '@/lib/server/generation/run/deadline';
+import {
+  narrationClipDeadlineMs,
+  StepTimeoutError,
+  withDeadline,
+} from '@/lib/server/generation/run/deadline';
 import { withRouteRetry } from '@/lib/server/generation/run/retry';
 
 describe('step deadlines', () => {
@@ -55,5 +59,20 @@ describe('step deadlines', () => {
     );
     expect(result).toBe('ok');
     expect(causes).toEqual(['StepTimeoutError: step did not finish within 0.01 s']);
+  });
+
+  it('gives a narration clip time by its length, within bounds', () => {
+    const previous = process.env.TTS_REQUEST_TIMEOUT_MS;
+    delete process.env.TTS_REQUEST_TIMEOUT_MS;
+    try {
+      expect(narrationClipDeadlineMs('Xin chào.')).toBe(30_000);
+      expect(narrationClipDeadlineMs('a'.repeat(400))).toBe(100_000);
+      expect(narrationClipDeadlineMs('a'.repeat(5_000))).toBe(180_000);
+      process.env.TTS_REQUEST_TIMEOUT_MS = '45000';
+      expect(narrationClipDeadlineMs('a'.repeat(400))).toBe(45_000);
+    } finally {
+      if (previous === undefined) delete process.env.TTS_REQUEST_TIMEOUT_MS;
+      else process.env.TTS_REQUEST_TIMEOUT_MS = previous;
+    }
   });
 });
